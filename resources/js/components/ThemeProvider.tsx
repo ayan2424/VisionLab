@@ -18,9 +18,11 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 function readInitialTheme(): ThemeMode {
     if (typeof window === 'undefined') return 'dark';
-    const stored = window.localStorage.getItem('vl-theme');
-    if (stored === 'light' || stored === 'dark') return stored;
-    return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    try {
+        return window.localStorage.getItem('vl-theme') === 'light' ? 'light' : 'dark';
+    } catch {
+        return 'dark';
+    }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -33,7 +35,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const root = document.documentElement;
         root.classList.toggle('dark', next === 'dark');
         root.style.colorScheme = next;
-        window.localStorage.setItem('vl-theme', next);
+        try {
+            window.localStorage.setItem('vl-theme', next);
+        } catch {
+            // Keep the selected theme for this visit if browser storage is disabled.
+        }
 
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {

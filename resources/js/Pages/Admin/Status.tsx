@@ -14,7 +14,7 @@ const PROBE_META: Record<string, { label: string; description: string }> = {
         description: 'Rate limiting, session caching, and asynchronous extension sync queues.',
     },
     reverb: {
-        label: 'Laravel Reverb WebSockets',
+        label: 'Real-time messaging',
         description: 'Real-time broadcast channels for AI patch proposals and grading alerts.',
     },
     storage: {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Inertia\ErrorPage;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,7 +36,7 @@ class CheckMaintenanceMode
                 return response()->json(['message' => 'System is currently undergoing maintenance. Please try again later.'], 503);
             }
 
-            return response()->view('errors.maintenance', [], 503);
+            return ErrorPage::render($request, 503);
         }
 
         return $next($request);

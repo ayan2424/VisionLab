@@ -212,7 +212,7 @@ export function PublicLayout({
 
                         <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-vl-border/10 pt-8 text-xs text-vl-ink-muted sm:flex-row sm:items-center">
                             <p>&copy; {new Date().getFullYear()} VisionLab Academic Infrastructure. All rights reserved.</p>
-                            <p className="font-mono">React 19 · Inertia v2 · Laravel 11 · Sovereign Docker</p>
+                            <p className="font-mono">VisionLab · Campus learning platform</p>
                         </div>
                     </div>
                 </footer>

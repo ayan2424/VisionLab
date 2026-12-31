@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\HealthController;
+use App\Http\Inertia\ErrorPage;
 use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
@@ -10,11 +13,14 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
-        health: '/up',
+        then: static function (): void {
+            Route::get('/up', [HealthController::class, 'liveness']);
+        },
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->trustProxies(at: '*');
         $middleware->statefulApi();
+        $middleware->preventRequestsDuringMaintenance(except: ['up']);
 
         $middleware->validateCsrfTokens(except: [
             'api/webhook/deploy',
@@ -41,5 +47,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->throttleApi();
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->respond([ErrorPage::class, 'respond']);
     })->create();

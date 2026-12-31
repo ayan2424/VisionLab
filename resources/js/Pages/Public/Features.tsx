@@ -43,9 +43,9 @@ const CAPABILITIES = [
     {
         icon: FileCode2,
         accent: 'amber' as const,
-        title: 'Instant SPA Performance on Laravel 11',
-        body: 'React 19 + Inertia.js v2 hover prefetching eliminates full-page reload latency while retaining Laravel server-side authorization, policies, FormRequests, and Reverb WebSockets.',
-        specs: ['Sub-50ms client route transitions', 'Persistent keyboard Command Palette (⌘K)', 'Dual-light Obsidian & Pearl studio themes'],
+        title: 'Move between courses and labs',
+        body: 'Navigate between your dashboard, courses and assignments without reloading the entire page. Use the keyboard shortcut to find a destination.',
+        specs: ['In-app navigation', 'Persistent keyboard Command Palette (⌘K)', 'Dual-light Obsidian & Pearl studio themes'],
     },
 ];
 

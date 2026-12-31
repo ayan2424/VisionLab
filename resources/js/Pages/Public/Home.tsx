@@ -287,7 +287,7 @@ const SECURITY_INVARIANTS = [
 const FAQ_ITEMS = [
     {
         q: 'Can VisionLab run completely on our own campus servers or private VPC?',
-        a: 'Yes. VisionLab is designed as sovereign institutional software. You can deploy Laravel, PostgreSQL/MySQL, Redis, and the Docker/crun workspace host inside your on-premise university data center or private cloud with zero third-party code exfiltration.',
+        a: 'Yes. Your institution can run the application, database, cache and workspace host in its own data center or private cloud. Review data sharing before enabling external AI services.',
     },
     {
         q: 'How does VisionLab stop students from letting AI silently write entire assignments?',
@@ -1125,7 +1125,7 @@ export default function Home() {
                                             Deploy on-premise or private campus cloud
                                         </h3>
                                         <p className="text-sm leading-relaxed text-sky-100/90">
-                                            Standard Docker + crun Linux host, Laravel 11 API, Redis pub/sub, and offline Nix binary cache. Read our deployment runbook for exact hardware sizing.
+                                            Run the application and workspace services on campus infrastructure. Plan capacity around the number of students coding at the same time.
                                         </p>
                                     </div>
 

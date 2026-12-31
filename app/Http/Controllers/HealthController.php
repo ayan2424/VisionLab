@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -11,6 +12,19 @@ use Inertia\Response;
 
 class HealthController extends Controller
 {
+    public function liveness(): JsonResponse
+    {
+        try {
+            event(new DiagnosingHealth());
+
+            return response()->json(['status' => 'ok']);
+        } catch (\Throwable $error) {
+            report($error);
+
+            return response()->json(['status' => 'unavailable'], 500);
+        }
+    }
+
     /**
      * Perform 6 dependency probes for production observability.
      * Returns machine-readable JSON — used by uptime monitors & /healthz endpoint.

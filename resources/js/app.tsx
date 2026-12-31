@@ -4,6 +4,15 @@ import { createInertiaApp } from '@inertiajs/react';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { PortalShellProvider } from '@/components/PortalShellContext';
 
+// Apply the saved preference before the first asynchronous page import.
+try {
+    const dark = window.localStorage.getItem('vl-theme') !== 'light';
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+} catch {
+    document.documentElement.style.colorScheme = 'dark';
+}
+
 const pages = import.meta.glob('./Pages/**/*.tsx');
 
 createInertiaApp({
