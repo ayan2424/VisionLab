@@ -143,15 +143,16 @@ class AiControllerTest extends TestCase
 
     // ── Plan Execution ───────────────────────────────────────────────────
 
-    public function test_user_can_trigger_plan_execution(): void
+    public function test_plan_requires_explicit_content_and_approval_and_is_queued(): void
     {
+        \Illuminate\Support\Facades\Queue::fake();
+        config(['visionlab.ai.api_key' => 'testing']);
         $setup = $this->createSetup();
-
-        $response = $this->actingAs($setup['student'])
-                         ->withHeader('X-Workspace-Id', 'ws-' . $setup['workspace']->id)
-                         ->post(route('api.ai.patches.execute-plan'));
-
-        $response->assertOk()
-                 ->assertJsonPath('message', 'Plan execution started');
+        $url = route('api.ai.patches.execute-plan');
+        $this->actingAs($setup['student'])->withHeader('X-Workspace-Id', 'ws-'.$setup['workspace']->id);
+        $this->postJson($url)->assertUnprocessable()->assertJsonValidationErrors(['plan', 'approved']);
+        $this->postJson($url, ['plan' => 'Rename the report', 'approved' => true])->assertStatus(202)->assertJsonPath('status', 'queued');
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\ExecutePlanJob::class);
+        $this->assertSame('Rename the report', \App\Models\AiChatSession::sole()->context_metadata['plan']);
     }
 }

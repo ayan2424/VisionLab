@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiActionsLog;
-use App\Models\AiChatSession;
 use App\Models\AnalyticsEvent;
 use App\Models\Course;
 use App\Models\Submission;
@@ -42,13 +41,13 @@ class AdminAnalyticsController extends Controller
         $aiChart = $this->fillDays(29, $dailyAi);
 
         // 4. AI Mode Distribution
-        $aiModes = AiChatSession::select('mode', DB::raw('COUNT(*) as count'))
+        $aiModes = AiActionsLog::where('action_type', 'chat_completion')->select('mode', DB::raw('COUNT(*) as count'))
             ->groupBy('mode')
             ->pluck('count', 'mode')
             ->toArray();
 
         // 5. Workspace Activity (Last 14 Days)
-        $dailyWorkspaces = AnalyticsEvent::ofType('workspace.started')
+        $dailyWorkspaces = AnalyticsEvent::ofType('workspace_started')
             ->select(DB::raw('DATE(created_at) as date'), DB::raw('COUNT(*) as count'))
             ->where('created_at', '>=', $now->copy()->subDays(13)->startOfDay())
             ->groupBy(DB::raw('DATE(created_at)'))

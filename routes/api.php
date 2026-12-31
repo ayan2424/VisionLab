@@ -69,6 +69,7 @@ Route::middleware(['auth:sanctum', 'throttle:ai'])
         ->name('approve');
     Route::post('/{patch}/reject', [\App\Http\Controllers\Api\AiController::class, 'rejectPatch'])
         ->name('reject');
+    Route::get('/plans/{session}', [\App\Http\Controllers\Api\AiController::class, 'planStatus'])->name('plans.status');
     Route::post('/execute-plan', [\App\Http\Controllers\Api\AiController::class, 'executePlan'])
         ->name('execute-plan');
 });

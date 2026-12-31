@@ -68,9 +68,16 @@ class AiController extends Controller
             return response()->json(['error' => ['message' => 'AI provider is not configured.']], 503);
         }
 
-        $messages = $request->input('messages', []);
+        $request->validate([
+            'messages' => 'required|array|min:1|max:80',
+            'messages.*.role' => 'required|in:user,assistant,system',
+            'messages.*.content' => 'required|string|max:64000',
+            'stream' => 'sometimes|boolean',
+        ]);
+        $messages = $request->input('messages');
         $stream = $request->input('stream', true);
         $mode = $request->header('X-Ai-Mode', 'AGENT'); // CHAT, PLAN, AGENT
+        abort_unless(in_array($mode, ['AGENT', 'CHAT', 'PLAN'], true), 422);
         $requestedModel = config('visionlab.ai.model');
         abort_if($request->filled('model') && $request->input('model') !== $requestedModel, 422, 'Unknown provider model.');
 
@@ -96,7 +103,11 @@ class AiController extends Controller
             return $response;
         }
 
-        return response()->json(['error' => 'Non-streamed requests not fully implemented'], 501);
+        $response = $this->aiService->collectCompletion(
+            $this->aiService->handleChatCompletion($workspace, $messages, $mode, false, Auth::id(), $requestedModel)
+        );
+        return response()->json($response, isset($response['error'])
+            ? (str_contains($response['error']['message'], 'limit') ? 429 : 502) : 200);
     }
 
     /**
@@ -195,8 +206,26 @@ class AiController extends Controller
         $this->authorize('writeFiles', $workspace);
 
         abort_unless($workspace->permitsAi(), 403);
-        $this->aiService->executePlan($workspace, Auth::user());
+        $data = $request->validate(['plan' => 'required|string|max:24000', 'approved' => 'accepted']);
+        abort_unless(config('visionlab.ai.api_key'), 503, 'AI provider unavailable.');
+        $session = \App\Models\AiChatSession::create([
+            'user_id' => Auth::id(), 'workspace_id' => $workspace->id, 'workspace_ref' => 'ws-'.$workspace->id,
+            'mode' => 'AGENT', 'title' => 'Approved plan',
+            'context_metadata' => ['plan' => $data['plan'], 'status' => 'queued', 'approved_at' => now()->toIso8601String()],
+        ]);
+        \App\Jobs\ExecutePlanJob::dispatch($session->id);
+        return $this->planStatus($session->refresh());
+    }
 
-        return response()->json(['message' => 'Plan execution started']);
+    public function planStatus(\App\Models\AiChatSession $session)
+    {
+        abort_unless($session->user_id === Auth::id() && isset($session->context_metadata['plan']), 404);
+        $this->authorize('writeFiles', Workspace::findOrFail($session->workspace_id));
+        $status = $session->context_metadata['status'];
+        return response()->json([
+            'session_id' => $session->id, 'status' => $status,
+            'result' => $session->context_metadata['result'] ?? null,
+            'patch_ids' => AiPendingPatch::where('session_id', $session->id)->pluck('id'),
+        ], in_array($status, ['queued', 'running'], true) ? 202 : 200);
     }
 }

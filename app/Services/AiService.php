@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\AiActionsLog;
 use App\Models\Workspace;
 use Illuminate\Support\Facades\Log;
-use GuzzleHttp\Client;
+use App\Models\AiChatSession;
 
 /**
  * AiService — Sovereign AI Agent orchestrator.
@@ -28,7 +28,7 @@ class AiService
      * Handle an OpenAI-compatible chat completion request and proxy to Anthropic.
      * Returns a generator that yields SSE strings.
      */
-    public function handleChatCompletion(Workspace $workspace, array $messages, string $mode = 'CHAT', bool $stream = true, ?int $userId = null, string $requestedModel = 'claude-3-5-sonnet-20241022')
+    public function handleChatCompletion(Workspace $workspace, array $messages, string $mode = 'CHAT', bool $stream = true, ?int $userId = null, ?string $requestedModel = null, ?AiChatSession $session = null)
     {
         $apiKey = config('visionlab.ai.api_key') ?: env('ANTHROPIC_API_KEY');
 
@@ -38,14 +38,19 @@ class AiService
             yield "data: [DONE]\n\n";
             return;
         }
-        $accepted = \Illuminate\Support\Facades\DB::transaction(function () use ($workspace, $userId, $mode, $messages) {
+        $accepted = \Illuminate\Support\Facades\DB::transaction(function () use ($workspace, $userId, $mode, $messages, &$session) {
             \App\Models\User::lockForUpdate()->findOrFail($userId);
             $count = AiActionsLog::where('user_id', $userId)->where('action_type', 'chat_completion')
                 ->whereDate('created_at', today())->count();
             if ($count >= config('visionlab.ai.daily_limit', 100)) {
                 return false;
             }
+            $session ??= AiChatSession::create([
+                'user_id' => $userId, 'workspace_id' => $workspace->id, 'workspace_ref' => 'ws-'.$workspace->id,
+                'mode' => $mode, 'provider_metadata' => ['model' => config('visionlab.ai.model')],
+            ]);
             $this->logAction($workspace, $userId, 'chat_completion', [
+                'session_id' => $session->id,
                 'mode' => $mode, 'message_count' => count($messages),
             ]);
             return true;
@@ -73,10 +78,10 @@ class AiService
         // Define tools the AI can use
         $tools = array_values(array_filter($this->getToolDefinitions(),
             fn ($tool) => $mode === 'AGENT' || $tool['name'] !== 'propose_patch'));
-        $model = $requestedModel;
+        $model = $requestedModel ?? config('visionlab.ai.model');
         $maxTokens = config('visionlab.ai.max_tokens', 4096);
 
-        $client = new Client();
+        $client = app(AnthropicTurn::class);
         $loopSafetyLimit = 10;
         $currentTurn = 0;
 
@@ -92,45 +97,28 @@ class AiService
             ];
 
             try {
-                $response = $client->post('https://api.anthropic.com/v1/messages', [
-                    'headers' => [
-                        'x-api-key'         => $apiKey,
-                        'anthropic-version' => '2023-06-01',
-                        'content-type'      => 'application/json',
-                    ],
-                    'json'   => $requestData,
-                ]);
-
-                $body = json_decode($response->getBody()->getContents(), true);
-                $stopReason = $body['stop_reason'] ?? '';
-                $content = $body['content'] ?? [];
-
-                // Append assistant response to history
-                $anthropicMessages[] = [
-                    'role'    => 'assistant',
-                    'content' => $content,
-                ];
-
-                // Yield text delta chunks of this turn
-                foreach ($content as $block) {
-                    if ($block['type'] === 'text') {
-                        $openaiChunk = [
-                            'id'      => 'chatcmpl-vl-' . uniqid(),
-                            'object'  => 'chat.completion.chunk',
-                            'created' => time(),
-                            'model'   => $model,
-                            'choices' => [[
-                                'index'         => 0,
-                                'delta'         => ['content' => $block['text']],
-                                'finish_reason' => null,
-                            ]],
-                        ];
-                        yield "data: " . json_encode($openaiChunk) . "\n\n";
-                    }
+                $turn = $client->stream($requestData, $apiKey);
+                foreach ($turn as $text) {
+                    yield 'data: '.json_encode([
+                        'id' => 'chatcmpl-vl-'.$session->id, 'object' => 'chat.completion.chunk',
+                        'created' => time(), 'model' => $model,
+                        'choices' => [['index' => 0, 'delta' => ['content' => $text], 'finish_reason' => null]],
+                    ], JSON_THROW_ON_ERROR)."\n\n";
                 }
+                $body = $turn->getReturn();
+                $session->increment('token_total', array_sum($body['usage']));
+                $stopReason = $body['stop_reason'];
+                $content = $body['content'];
+                $anthropicMessages[] = ['role' => 'assistant', 'content' => $content];
 
                 // If stop reason is not tool_use, we have reached the end of the chain
                 if ($stopReason !== 'tool_use') {
+                    $finish = $stopReason === 'max_tokens' ? 'length' : 'stop';
+                    yield 'data: '.json_encode([
+                        'id' => 'chatcmpl-vl-'.$session->id, 'object' => 'chat.completion.chunk',
+                        'created' => time(), 'model' => $model,
+                        'choices' => [['index' => 0, 'delta' => (object) [], 'finish_reason' => $finish]],
+                    ])."\n\n";
                     yield "data: [DONE]\n\n";
                     return;
                 }
@@ -142,6 +130,9 @@ class AiService
                         $toolName = $block['name'];
                         $toolId   = $block['id'];
                         $input    = $block['input'];
+                        if (!$workspace->fresh()?->permitsAi()) {
+                            throw new \RuntimeException('Workspace policy changed.');
+                        }
 
                         // Yield status updates to user
                         yield "data: " . json_encode([
@@ -176,7 +167,7 @@ class AiService
                                     $filePath = $input['file_path'] ?? '';
                                     $search = $input['search_block'] ?? '';
                                     $replace = $input['replace_block'] ?? '';
-                                    $res = $this->sandbox->preparePatch($workspace, null, $filePath, $search, $replace);
+                                    $res = $this->sandbox->preparePatch($workspace, $session->id, $filePath, $search, $replace);
                                     if (isset($res['error'])) {
                                         $toolOutput = "Error preparing patch: " . $res['error'];
                                     } else {
@@ -220,16 +211,39 @@ class AiService
                     'content' => $toolResults,
                 ];
 
-            } catch (\Exception $e) {
-                Log::error("AiService error: " . $e->getMessage());
-                yield "data: " . json_encode(['choices' => [['delta' => ['content' => "API Error: " . $e->getMessage()]]]]) . "\n\n";
-                yield "data: [DONE]\n\n";
+            } catch (\Throwable $e) {
+                Log::warning('AI provider turn failed', ['session' => $session->id, 'exception' => get_class($e)]);
+                yield "data: {\"error\":{\"message\":\"Provider request failed.\"}}\n\ndata: [DONE]\n\n";
                 return;
             }
         }
+        yield "data: {\"error\":{\"message\":\"Tool turn limit reached.\"}}\n\ndata: [DONE]\n\n";
+    }
 
-        yield "data: " . json_encode(['choices' => [['delta' => ['content' => "⚠️ Safety recursion limit reached."]]]]) . "\n\n";
-        yield "data: [DONE]\n\n";
+    public function collectCompletion(\Generator $chunks): array
+    {
+        $text = '';
+        $last = [];
+        foreach ($chunks as $chunk) {
+            foreach (explode("\n", $chunk) as $line) {
+                if (!str_starts_with($line, 'data: ') || $line === 'data: [DONE]') {
+                    continue;
+                }
+                $item = json_decode(substr($line, 6), true, 64, JSON_THROW_ON_ERROR);
+                if (isset($item['error'])) {
+                    return $item;
+                }
+                $text .= $item['choices'][0]['delta']['content'] ?? '';
+                $last = $item;
+            }
+        }
+        return [
+            'id' => $last['id'] ?? null, 'object' => 'chat.completion', 'model' => $last['model'] ?? null,
+            'created' => time(), 'choices' => [['index' => 0,
+                'message' => ['role' => 'assistant', 'content' => $text],
+                'finish_reason' => $last['choices'][0]['finish_reason'] ?? 'stop',
+            ]],
+        ];
     }
 
     /**
@@ -253,24 +267,6 @@ class AiService
             throw new \RuntimeException('No answer returned.');
         }
         return $text;
-    }
-
-    /**
-     * Execute an agreed-upon plan autonomously.
-     */
-    public function executePlan(Workspace $workspace, $user)
-    {
-        $this->logAction($workspace, $user->id, 'execute_plan', []);
-
-        $systemPrompt = $this->getSystemPrompt('AGENT');
-
-        $messages = [
-            ['role' => 'user', 'content' => "Please implement the plan we just agreed upon. Propose the necessary patches using the `propose_patch` tool."],
-        ];
-
-        foreach ($this->handleChatCompletion($workspace, $messages, 'AGENT', false, $user->id) as $chunk) {
-            // Process tool call results
-        }
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -346,6 +342,7 @@ class AiService
             'user_id'       => $userId,
             'workspace_id' => $workspace->id,
             'workspace_ref' => 'ws-' . $workspace->id,
+            'session_id' => $context['session_id'] ?? null,
             'action_type'   => substr($action, 0, 50),
             'diff_summary'  => json_encode($context),
             'mode'          => $context['mode'] ?? 'CHAT',

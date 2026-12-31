@@ -2,57 +2,47 @@
 
 namespace App\Jobs;
 
+use App\Models\AiChatSession;
+use App\Models\Workspace;
+use App\Services\AiService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 class ExecutePlanJob implements ShouldQueue
 {
-    use Queueable, \Illuminate\Foundation\Bus\Dispatchable, \Illuminate\Queue\InteractsWithQueue, \Illuminate\Queue\SerializesModels;
+    use Queueable;
 
-    public int $patchId;
+    public int $tries = 1;
 
-    /**
-     * Create a new job instance.
-     */
-    public function __construct(int $patchId)
+    public function __construct(public int $sessionId) {}
+
+    public function handle(AiService $ai): void
     {
-        $this->patchId = $patchId;
-    }
-
-    /**
-     * Execute the job.
-     */
-    public function handle(\App\Services\CodeServerManager $manager): void
-    {
-        $patch = \App\Models\AiPendingPatch::with('workspace')->find($this->patchId);
-        if (!$patch || $patch->status !== 'approved') {
+        $session = AiChatSession::findOrFail($this->sessionId);
+        $data = $session->context_metadata;
+        if (($data['status'] ?? null) !== 'queued') {
             return;
         }
+        $lab = Workspace::findOrFail($session->workspace_id);
+        $data['status'] = 'running';
+        $session->update(['context_metadata' => $data]);
+        if (!$lab->permitsAi() || !$session->user?->can('writeFiles', $lab) || $session->user->status !== 'active') {
+            $this->failed();
+            return;
+        }
+        $response = $ai->collectCompletion($ai->handleChatCompletion($lab, [[
+            'role' => 'user', 'content' => "Follow this approved plan. Propose edits for human review.\n".$data['plan'],
+        ]], 'AGENT', false, $session->user_id, config('visionlab.ai.model'), $session));
+        $data['status'] = isset($response['error']) ? 'failed' : 'completed';
+        $data['result'] = $response['error']['message'] ?? $response['choices'][0]['message']['content'];
+        $session->update(['context_metadata' => $data]);
+    }
 
-        // Create snapshot for rollback
-        \App\Models\AiSnapshot::create([
-            'workspace_id' => $patch->workspace_id,
-            'session_id'   => $patch->session_id,
-            'file_path'    => $patch->file_path,
-            'content'      => $patch->original_content,
-            'content_hash' => $patch->original_hash,
-            'created_by'   => $patch->reviewer_id ?? $patch->created_by,
-        ]);
-
-        // Write file
-        $success = $manager->writeFile($patch->workspace, $patch->file_path, $patch->patched_content);
-
-        if ($success) {
-            $patch->update(['status' => 'applied']);
-            
-            // Log audit trail
-            activity('ai_operations')
-                ->performedOn($patch)
-                ->causedBy($patch->reviewer_id)
-                ->withProperties(['file' => $patch->file_path])
-                ->log('applied_patch');
-        } else {
-            $patch->update(['status' => 'error']);
+    public function failed(?\Throwable $error = null): void
+    {
+        $session = AiChatSession::find($this->sessionId);
+        if ($session) {
+            $session->update(['context_metadata' => array_merge($session->context_metadata, ['status' => 'failed'])]);
         }
     }
 }
