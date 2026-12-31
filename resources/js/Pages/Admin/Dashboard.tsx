@@ -134,7 +134,7 @@ export default function AdminDashboard({
                 id: 'users',
                 label: 'Campus Accounts',
                 value: stats.total_users,
-                chip: `${stats.total_students} students`,
+                chip: `${stats.total_students} ${stats.total_students === 1 ? 'student' : 'students'}`,
                 sub: `${stats.total_instructors} faculty · ${stats.suspended_users} suspended`,
                 icon: Users,
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',

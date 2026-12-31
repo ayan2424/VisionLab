@@ -278,6 +278,8 @@ export function PortalLayout({
     };
 
     const resolvedTitle = pageTitle || title || 'VisionLab';
+    const narrowTitle = ['Student Workspace', 'Faculty Studio', 'Command Center'].includes(resolvedTitle)
+        ? 'Home' : resolvedTitle;
 
     const renderSidebarNav = (compact = false, attachRef = false) => (
         <div className="flex h-full flex-col">
@@ -495,7 +497,8 @@ export function PortalLayout({
                         )}
                         <div className="min-w-0">
                             <h1 className="truncate font-display text-lg font-bold tracking-[-0.02em] text-slate-900 dark:text-white sm:text-xl">
-                                {resolvedTitle}
+                                <span className="sm:hidden">{narrowTitle}</span>
+                                <span className="hidden sm:inline">{resolvedTitle}</span>
                             </h1>
                             {subtitle && (
                                 <p className="hidden xl:block truncate text-[11px] font-medium text-slate-600 dark:text-slate-300/80">

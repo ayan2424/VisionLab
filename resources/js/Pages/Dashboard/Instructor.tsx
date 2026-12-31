@@ -98,7 +98,7 @@ export default function InstructorDashboard({
                 id: 'students',
                 label: 'Course enrollments',
                 value: totalStudents,
-                chip: `${courses.length} courses`,
+                chip: `${courses.length} ${courses.length === 1 ? 'course' : 'courses'}`,
                 icon: Users,
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
