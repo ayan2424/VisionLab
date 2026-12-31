@@ -52,9 +52,10 @@ class PortalAiController extends Controller
                 ? "Conversation so far:\n{$historyLines}\n\nLatest user message:\n{$message}"
                 : $message;
 
-            $reply = $this->aiService->getDirectCompletion($systemPrompt, $prompt);
-
-            if (str_starts_with($reply, 'Error generating') || $reply === 'No summary generated.') {
+            try {
+                $reply = $this->aiService->getDirectCompletion($systemPrompt, $prompt);
+            } catch (\Throwable $error) {
+                report($error);
                 return response()->json(['message' => 'The AI provider could not complete your request.'], 502);
             }
             return response()->json([

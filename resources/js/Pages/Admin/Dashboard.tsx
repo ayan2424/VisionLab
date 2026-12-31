@@ -190,7 +190,7 @@ export default function AdminDashboard({
     return (
         <PortalLayout title="Admin Command Center" pageTitle="Command Center" adminMode>
             <div className="space-y-6">
-                {/* Header & Full-Pill View Switcher (Overview vs 3D lab demo) */}
+                {/* Header & Full-Pill View Switcher (Overview vs 3D lab) */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                     <div className="space-y-1">
                         <h2 className="font-display text-2xl font-semibold tracking-[-0.028em] text-vl-ink sm:text-3xl">
@@ -204,7 +204,7 @@ export default function AdminDashboard({
                     <div className="inline-flex w-fit items-center gap-1 rounded-full bg-vl-surface/90 p-1.5 ring-1 ring-inset ring-vl-border/15 shadow-sm">
                         {[
                             { id: 'bento' as const, label: 'Overview', icon: LayoutGrid },
-                            { id: 'lab3d' as const, label: '3D lab demo', icon: Box },
+                            { id: 'lab3d' as const, label: '3D lab', icon: Box },
                         ].map((tab) => {
                             const Icon = tab.icon;
                             const active = viewMode === tab.id;
@@ -403,7 +403,7 @@ export default function AdminDashboard({
                                                 className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/25 transition-colors"
                                             >
                                                 <Box className="h-3.5 w-3.5" />
-                                                Open 3D demo
+                                                Open 3D lab
                                             </button>
                                         </div>
                                     </div>

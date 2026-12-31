@@ -23,97 +23,16 @@ export interface LabSeatTelemetry {
     status: 'running' | 'reviewing_patch' | 'exam_locked';
     cpu: string;
     memory: string;
-    humanPct: number;
+    pending: number;
+    assistantEnabled: boolean;
+    lastHeartbeat: string | null;
     position: [number, number, number];
     shirtColor: string;
 }
 
-const DEFAULT_SEATS: LabSeatTelemetry[] = [
-    {
-        id: 'seat-1',
-        seatLabel: 'Seat A-01',
-        studentName: 'Amina Tariq',
-        workspaceSlug: 'cs301-allocator-01',
-        course: 'CS-301 Operating Systems',
-        language: 'C / Nix GCC 13',
-        status: 'running',
-        cpu: '2.4%',
-        memory: '348 MB',
-        humanPct: 91,
-        position: [-2.4, 0, 0.35],
-        shirtColor: '#0EA5E9',
-    },
-    {
-        id: 'seat-2',
-        seatLabel: 'Seat A-02',
-        studentName: 'Bilal Ahmed',
-        workspaceSlug: 'cs301-allocator-02',
-        course: 'CS-301 Operating Systems',
-        language: 'C / Valgrind',
-        status: 'reviewing_patch',
-        cpu: '4.1%',
-        memory: '412 MB',
-        humanPct: 84,
-        position: [-0.8, 0, 0.35],
-        shirtColor: '#F59E0B',
-    },
-    {
-        id: 'seat-3',
-        seatLabel: 'Seat A-03',
-        studentName: 'Zara Siddiqui',
-        workspaceSlug: 'cs204-ml-lab-03',
-        course: 'CS-204 Machine Learning',
-        language: 'Python 3.12',
-        status: 'exam_locked',
-        cpu: '8.7%',
-        memory: '690 MB',
-        humanPct: 96,
-        position: [0.8, 0, 0.35],
-        shirtColor: '#14B8A6',
-    },
-    {
-        id: 'seat-4',
-        seatLabel: 'Seat B-01',
-        studentName: 'Hamza Khan',
-        workspaceSlug: 'se210-web-04',
-        course: 'SE-210 Full-Stack Lab',
-        language: 'TypeScript / Node 22',
-        status: 'running',
-        cpu: '1.9%',
-        memory: '295 MB',
-        humanPct: 88,
-        position: [-2.4, 0, 1.95],
-        shirtColor: '#2563EB',
-    },
-    {
-        id: 'seat-5',
-        seatLabel: 'Seat B-02',
-        studentName: 'Sana Farooq',
-        workspaceSlug: 'cs301-scheduler-05',
-        course: 'CS-301 Operating Systems',
-        language: 'Python 3.12',
-        status: 'reviewing_patch',
-        cpu: '3.2%',
-        memory: '380 MB',
-        humanPct: 79,
-        position: [-0.8, 0, 1.95],
-        shirtColor: '#0284C7',
-    },
-    {
-        id: 'seat-6',
-        seatLabel: 'Seat B-03',
-        studentName: 'Omar Malik',
-        workspaceSlug: 'cs410-rust-06',
-        course: 'CS-410 Distributed Systems',
-        language: 'Rust / Cargo',
-        status: 'running',
-        cpu: '5.5%',
-        memory: '510 MB',
-        humanPct: 93,
-        position: [0.8, 0, 1.95],
-        shirtColor: '#0D9488',
-    },
-];
+type Reading = Omit<LabSeatTelemetry, 'position' | 'shirtColor' | 'seatLabel'>;
+type Room = { seats: Reading[]; pages: number; offline: number; observed: string };
+const palette = ['#0EA5E9', '#F59E0B', '#14B8A6', '#2563EB', '#0284C7', '#0D9488'];
 
 /* ── Live Wall Telemetry Screen Texture (1024×512) ───────────────────────── */
 function createWallBoardTexture(activeCount: number, patchCount: number): THREE.CanvasTexture {
@@ -127,7 +46,7 @@ function createWallBoardTexture(activeCount: number, patchCount: number): THREE.
 
     ctx.fillStyle = '#38BDF8';
     ctx.font = '700 22px "JetBrains Mono", monospace';
-    ctx.fillText('VISIONLAB SAMPLE CLASSROOM', 44, 60);
+    ctx.fillText('VISIONLAB CLASSROOM', 44, 60);
 
     ctx.fillStyle = '#2DD4BF';
     ctx.font = '700 64px "Satoshi", sans-serif';
@@ -135,22 +54,14 @@ function createWallBoardTexture(activeCount: number, patchCount: number): THREE.
 
     ctx.fillStyle = '#FBBF24';
     ctx.font = '600 28px "JetBrains Mono", monospace';
-    ctx.fillText(`${patchCount} AI Patches Staged · 0 Policy Violations`, 44, 206);
+    ctx.fillText(`${patchCount} Pending AI Patches`, 44, 206);
 
-    // Capsule bar histogram drawn cleanly on wall monitor
-    const bars = [48, 72, 61, 88, 95, 76, 84, 92, 68, 79, 86, 94];
-    bars.forEach((h, i) => {
-        const x = 48 + i * 78;
-        const barH = h * 2.1;
-        const y = 456 - barH;
+    for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i < activeCount ? '#2DD4BF' : '#223048';
         ctx.beginPath();
-        ctx.roundRect(x, y, 42, barH, 21);
-        const grad = ctx.createLinearGradient(0, y, 0, 456);
-        grad.addColorStop(0, i === 4 || i === 11 ? '#2DD4BF' : '#38BDF8');
-        grad.addColorStop(1, '#1D4ED8');
-        ctx.fillStyle = grad;
+        ctx.roundRect(48 + i * 152, 310, 126, 96, 12);
         ctx.fill();
-    });
+    }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -304,7 +215,7 @@ function IsometricLabScene({
         () =>
             createWallBoardTexture(
                 seats.length,
-                seats.filter((s) => s.status === 'reviewing_patch').length
+                seats.reduce((n, seat) => n + seat.pending, 0)
             ),
         [seats]
     );
@@ -398,38 +309,91 @@ function IsometricLabScene({
 }
 
 /* ── Exported Interactive 3D Coding Lab Component with Floating HUD & AI Drawer ── */
-export default function LabRoom3DStage({
-    isDark,
-    seats = DEFAULT_SEATS,
-    compact = false,
-}: {
-    isDark: boolean;
-    seats?: LabSeatTelemetry[];
-    compact?: boolean;
-}) {
-    const [selectedSeat, setSelectedSeat] = useState<LabSeatTelemetry>(seats[1] ?? seats[0]);
-    const [aiOpen, setAiOpen] = useState<boolean>(false);
-    const [aiInput, setAiInput] = useState<string>('');
-    const [aiMessages, setAiMessages] = useState<Array<{ from: 'ai' | 'user'; text: string }>>([
-        {
-            from: 'ai',
-            text: 'These seats use fictional data. Select a seat and send a message to see its sample readings.',
-        },
-    ]);
+export default function LabRoom3DStage({ isDark }: { isDark: boolean }) {
+    const [page, setPage] = useState(1);
+    const [room, setRoom] = useState<Room | null>(null);
+    const [error, setError] = useState(false);
+    const [selected, setSelected] = useState('');
+    useEffect(() => {
+        const controller = new AbortController();
+        let timer: number;
+        setRoom(null);
+        const refresh = async () => {
+            try {
+                const result = await fetch('/lab-room?page=' + page, {
+                    signal: controller.signal, headers: { Accept: 'application/json' }, cache: 'no-store',
+                });
+                if (!result.ok) throw new Error();
+                const response: Room = await result.json();
+                if (controller.signal.aborted) return;
+                if (page > response.pages) setPage(response.pages);
+                else setRoom(response);
+                setError(false);
+            } catch {
+                if (!controller.signal.aborted) { setRoom(null); setError(true); }
+            } finally {
+                if (!controller.signal.aborted) timer = window.setTimeout(refresh, 15000);
+            }
+        };
+        refresh();
+        return () => { controller.abort(); window.clearTimeout(timer); };
+    }, [page]);
 
-    const handleAskAi = (e: React.FormEvent) => {
+    if (!room) return <p role="status" className="p-8">{error ? 'Lab readings unavailable. Retrying…' : 'Checking workspaces…'}</p>;
+    const seats = room.seats.map<LabSeatTelemetry>((seat, i) => ({
+        ...seat, seatLabel: 'Seat ' + ((page - 1) * 6 + i + 1),
+        position: [-2.4 + (i % 3) * 1.6, 0, i < 3 ? 0.35 : 1.95], shirtColor: palette[i],
+    }));
+    const active = seats.find(s => s.id === selected) ?? seats[0];
+    return <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p>Checked {new Date(room.observed).toLocaleTimeString()} · {room.offline} unavailable</p>
+            {room.pages > 1 && <div className="flex items-center gap-3">
+                <button className="vl-btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+                {page} / {room.pages}
+                <button className="vl-btn-secondary" disabled={page >= room.pages} onClick={() => setPage(page + 1)}>Next</button>
+            </div>}
+        </div>
+        {active ? <>
+            <div className="flex flex-wrap gap-2" aria-label="Workspaces">
+                {seats.map(seat => <button key={seat.id} className={active.id === seat.id ? 'vl-btn-primary' : 'vl-btn-secondary'}
+                    aria-pressed={active.id === seat.id} onClick={() => setSelected(seat.id)}>{seat.seatLabel} · {seat.studentName}</button>)}
+            </div>
+            <RoomStage key={active.id} isDark={isDark} seats={seats} selectedSeat={active} setSelectedSeat={seat => setSelected(seat.id)} />
+        </> : <p className="rounded-xl bg-vl-surface p-8">{room.offline ? 'No editors could be reached on this page.' : 'No running student workspaces.'}</p>}
+    </section>;
+}
+
+function RoomStage({ isDark, seats, selectedSeat, setSelectedSeat }: {
+    isDark: boolean; seats: LabSeatTelemetry[]; selectedSeat: LabSeatTelemetry;
+    setSelectedSeat: (seat: LabSeatTelemetry) => void;
+}) {
+    const [aiOpen, setAiOpen] = useState(false);
+    const [aiInput, setAiInput] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [aiMessages, setAiMessages] = useState<Array<{ from: 'ai' | 'user'; text: string }>>([]);
+    const handleAskAi = async (e: React.FormEvent) => {
         e.preventDefault();
-        const q = aiInput.trim();
-        if (!q) return;
+        const question = aiInput.trim();
+        if (busy || !question || !selectedSeat.assistantEnabled) return;
         setAiInput('');
-        setAiMessages((prev) => [
-            ...prev,
-            { from: 'user', text: q },
-            {
-                from: 'ai',
-                text: `Sample readings for ${selectedSeat.seatLabel} · ${selectedSeat.cpu} CPU and ${selectedSeat.memory} RAM.`,
-            },
-        ]);
+        setBusy(true);
+        setAiMessages(prev => [...prev, { from: 'user', text: question }]);
+        const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+        try {
+            const result = await fetch('/lab-room/' + encodeURIComponent(selectedSeat.workspaceSlug) + '/ask', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                body: JSON.stringify({ question }),
+            });
+            const data = await result.json();
+            if (!result.ok) throw new Error();
+            setAiMessages(prev => [...prev, { from: 'ai', text: data.reply }]);
+        } catch {
+            setAiMessages(prev => [...prev, { from: 'ai', text: 'Could not get an answer. Check the lab connection and retry.' }]);
+            setAiInput(question);
+        } finally {
+            setBusy(false);
+        }
     };
 
     return (
@@ -437,7 +401,7 @@ export default function LabRoom3DStage({
             className={cn(
                 'relative w-full overflow-hidden rounded-xl ring-1 ring-vl-border/15 shadow-[0_32px_90px_-28px_rgba(0,0,0,0.65)]',
                 isDark ? 'bg-[#070C16]' : 'bg-[#EEF3F9]',
-                compact ? 'h-[500px]' : 'h-[580px] sm:h-[640px]'
+                'h-[580px] sm:h-[640px]'
             )}
         >
             {/* Interactive 3D Isometric Classroom Canvas */}
@@ -486,7 +450,7 @@ export default function LabRoom3DStage({
                 <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full bg-white/90 px-3.5 py-1.5 text-xs shadow-lg backdrop-blur-xl ring-1 ring-slate-900/10 dark:bg-[#0B1324]/90 dark:ring-white/15">
                     <span className="inline-flex h-2 w-2 rounded-full bg-teal-400 animate-pulse" />
                     <span className="font-display font-semibold text-slate-900 dark:text-white">
-                        3D demo · Sample data
+                        Lab workspaces
                     </span>
                     <span className="hidden sm:inline font-mono text-[11px] text-slate-500 dark:text-slate-400">
                         · Click any workstation seat to inspect
@@ -494,31 +458,13 @@ export default function LabRoom3DStage({
                 </div>
 
                 <div className="pointer-events-auto flex items-center gap-2">
-                    <div className="hidden md:flex items-center gap-1 rounded-full bg-white/90 p-1 backdrop-blur-xl ring-1 ring-slate-900/10 dark:bg-[#0B1324]/90 dark:ring-white/15">
-                        {seats.slice(0, 3).map((s) => (
-                            <button
-                                key={s.id}
-                                type="button"
-                                onClick={() => setSelectedSeat(s)}
-                                className={cn(
-                                    'rounded-full px-3 py-1 text-[11px] font-medium transition-colors',
-                                    selectedSeat.id === s.id
-                                        ? 'bg-sky-500 text-white'
-                                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                                )}
-                            >
-                                {s.seatLabel}
-                            </button>
-                        ))}
-                    </div>
-
                     <button
                         type="button"
                         onClick={() => setAiOpen((v) => !v)}
                         className="inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-sky-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg hover:from-sky-400 hover:to-blue-500 transition-all"
                     >
                         <Sparkles className="h-3.5 w-3.5" />
-                        Demo assistant
+                        Lab assistant
                     </button>
                 </div>
             </div>
@@ -569,9 +515,9 @@ export default function LabRoom3DStage({
                             <p className="mt-0.5 font-semibold tabular-nums">{selectedSeat.memory}</p>
                         </div>
                         <div>
-                            <p className="text-[9px] opacity-60">HUMAN</p>
+                            <p className="text-[9px] opacity-60">PATCHES</p>
                             <p className="mt-0.5 font-semibold text-teal-600 dark:text-teal-300 tabular-nums">
-                                {selectedSeat.humanPct}%
+                                {selectedSeat.pending}
                             </p>
                         </div>
                     </div>
@@ -581,9 +527,9 @@ export default function LabRoom3DStage({
                             <Terminal className="h-3.5 w-3.5 text-sky-500" />
                             {selectedSeat.language}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-medium text-sky-600 dark:text-sky-400">
-                            crun isolated <ArrowUpRight className="h-3 w-3" />
-                        </span>
+                        <a href={'/workspace/' + selectedSeat.workspaceSlug} className="inline-flex items-center gap-1 font-medium text-sky-600 dark:text-sky-400">
+                            View workspace <ArrowUpRight className="h-3 w-3" />
+                        </a>
                     </div>
                 </motion.div>
             </AnimatePresence>
@@ -604,14 +550,14 @@ export default function LabRoom3DStage({
                                     <Bot className="h-4 w-4" />
                                 </span>
                                 <div>
-                                    <p className="font-display text-xs font-semibold">Sample seat details</p>
-                                    <p className="font-mono text-[10px] opacity-60">Scripted demo · No live data</p>
+                                    <p className="font-display text-xs font-semibold">Lab assistant</p>
+                                    <p className="font-mono text-[10px] opacity-60">{selectedSeat.seatLabel} · Current readings</p>
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setAiOpen(false)}
-                                aria-label="Close demo assistant"
+                                aria-label="Close lab assistant"
                                 className="rounded-full p-1.5 opacity-60 hover:bg-slate-900/10 hover:opacity-100 dark:hover:bg-white/10"
                             >
                                 <X className="h-3.5 w-3.5" />
@@ -619,6 +565,7 @@ export default function LabRoom3DStage({
                         </div>
 
                         <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs leading-relaxed">
+                            {!selectedSeat.assistantEnabled && <p>The assistant is disabled for this workspace or no provider is configured.</p>}
                             {aiMessages.map((msg, i) => (
                                 <div
                                     key={i}
@@ -640,6 +587,8 @@ export default function LabRoom3DStage({
                         >
                             <input
                                 type="text"
+                                disabled={busy || !selectedSeat.assistantEnabled}
+                                maxLength={1000}
                                 value={aiInput}
                                 onChange={(e) => setAiInput(e.target.value)}
                                 placeholder={`Ask about ${selectedSeat.seatLabel}...`}
@@ -647,7 +596,8 @@ export default function LabRoom3DStage({
                             />
                             <button
                                 type="submit"
-                                aria-label="Send query"
+                                disabled={busy || !selectedSeat.assistantEnabled}
+                                aria-label={busy ? 'Waiting for assistant' : 'Send query'}
                                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white hover:bg-sky-400 transition-colors"
                             >
                                 <Send className="h-3.5 w-3.5" />

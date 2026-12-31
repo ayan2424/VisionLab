@@ -235,44 +235,24 @@ class AiService
     /**
      * Get a direct single-turn text completion from Anthropic's Claude API.
      */
-    public function getDirectCompletion(string $systemPrompt, string $userPrompt, string $requestedModel = 'claude-3-5-sonnet-20241022'): string
+    public function getDirectCompletion(string $systemPrompt, string $userPrompt, ?string $requestedModel = null): string
     {
-        $apiKey = config('visionlab.ai.api_key') ?: env('ANTHROPIC_API_KEY');
-
-        if (empty($apiKey)) {
-            return "Demo Mode: AI Meeting summary placeholder. Add your Anthropic API key to generate a real meeting summary.";
+        $apiKey = config('visionlab.ai.api_key');
+        if (!$apiKey) {
+            throw new \RuntimeException('AI provider is unavailable.');
         }
-
-        try {
-            $client = new Client();
-            $response = $client->post('https://api.anthropic.com/v1/messages', [
-                'headers' => [
-                    'x-api-key'         => $apiKey,
-                    'anthropic-version' => '2023-06-01',
-                    'content-type'      => 'application/json',
-                ],
-                'json' => [
-                    'model'      => $requestedModel,
-                    'max_tokens' => 1000,
-                    'system'     => $systemPrompt,
-                    'messages'   => [
-                        ['role' => 'user', 'content' => $userPrompt]
-                    ],
-                ],
-            ]);
-
-            $body = json_decode($response->getBody()->getContents(), true);
-            $content = $body['content'] ?? [];
-            foreach ($content as $block) {
-                if ($block['type'] === 'text') {
-                    return $block['text'];
-                }
-            }
-            return 'No summary generated.';
-        } catch (\Throwable $e) {
-            Log::error("AiService::getDirectCompletion error: " . $e->getMessage());
-            return "Error generating summary: " . $e->getMessage();
+        $response = \Illuminate\Support\Facades\Http::timeout(35)->withHeaders([
+            'x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01',
+        ])->post('https://api.anthropic.com/v1/messages', [
+            'model' => $requestedModel ?? config('visionlab.ai.model'),
+            'max_tokens' => 1000, 'system' => $systemPrompt,
+            'messages' => [['role' => 'user', 'content' => $userPrompt]],
+        ])->throw();
+        $text = collect($response->json('content'))->where('type', 'text')->pluck('text')->implode("\n");
+        if (trim($text) === '') {
+            throw new \RuntimeException('No answer returned.');
         }
+        return $text;
     }
 
     /**

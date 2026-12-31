@@ -138,7 +138,7 @@ export default function InstructorDashboard({
     return (
         <PortalLayout title="Faculty Dashboard" pageTitle="Faculty Studio">
             <div className="space-y-6">
-                {/* Header + Full-Pill Overview / 3D demo switcher */}
+                {/* Header + Full-Pill Overview / 3D lab switcher */}
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                     <div className="space-y-1">
                         <h2 className="font-display text-2xl font-semibold tracking-[-0.028em] text-vl-ink sm:text-3xl">
@@ -153,7 +153,7 @@ export default function InstructorDashboard({
                         <div className="inline-flex items-center gap-1 rounded-full bg-vl-surface/90 p-1.5 ring-1 ring-inset ring-vl-border/15">
                             {[
                                 { id: 'studio' as const, label: 'Overview', icon: LayoutGrid },
-                                { id: 'lab3d' as const, label: '3D demo', icon: Box },
+                                { id: 'lab3d' as const, label: '3D lab', icon: Box },
                             ].map((tab) => {
                                 const Icon = tab.icon;
                                 const active = viewMode === tab.id;
@@ -291,7 +291,7 @@ export default function InstructorDashboard({
                                                 className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white hover:bg-white/25 transition-colors"
                                             >
                                                 <Box className="h-3.5 w-3.5" />
-                                                3D demo
+                                                3D lab
                                             </button>
                                         </div>
                                     </div>

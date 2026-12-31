@@ -30,7 +30,7 @@ return [
     'ai' => [
         'provider'    => env('VISIONLAB_AI_PROVIDER', 'anthropic'),
         'model'       => env('VISIONLAB_AI_MODEL', 'claude-3-5-sonnet-20241022'),
-        'api_key'     => env('VISIONLAB_AI_API_KEY', ''),
+        'api_key'     => env('VISIONLAB_AI_API_KEY', env('ANTHROPIC_API_KEY', '')),
         'max_tokens'  => (int) env('VISIONLAB_AI_MAX_TOKENS', 4096),
         'temperature' => (float) env('VISIONLAB_AI_TEMPERATURE', 0.3),
         'daily_limit' => (int) env('VISIONLAB_AI_DAILY_LIMIT', 100),

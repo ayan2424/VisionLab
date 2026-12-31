@@ -47,6 +47,9 @@ Route::middleware('cache.headers:public;max_age=300;etag')->group(function () {
 */
 Route::middleware(['auth', 'verified'])->group(function () {
 
+    Route::get('/lab-room', [\App\Http\Controllers\LabRoomController::class, 'index'])->middleware('throttle:30,1');
+    Route::post('/lab-room/{slug}/ask', [\App\Http\Controllers\LabRoomController::class, 'ask'])->middleware('throttle:ai');
+
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
