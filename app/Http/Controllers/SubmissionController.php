@@ -198,32 +198,23 @@ class SubmissionController extends Controller
         abort_unless($submission->submitted_at && in_array($submission->status, ['submitted', 'late', 'graded'], true), 409);
         $validated = $request->validated();
 
-        $submission->update([
-            'grade'     => $validated['grade'],
-            'feedback'  => $validated['feedback'] ?? null,
-            'status'    => 'graded',
-            'graded_by' => $user->id,
-        ]);
-
-        // Gamification: Award XP to the student based on the grade percentage
-        $percentage = (int) $validated['grade'];
-        if ($percentage > 0 && $submission->student) {
-            $xpAwarded = $percentage * 2; // e.g. 100% = 200 XP
-            $reason = "Graded Assignment: {$submission->assignment->title} ({$percentage}%)";
-
-            // Apply 50% penalty if submitted late
-            if ($submission->status === 'late') {
-                $xpAwarded = (int)($xpAwarded * 0.5);
-                $reason = "Graded Assignment (LATE): {$submission->assignment->title} ({$percentage}%)";
+        $submission = DB::transaction(function () use ($submission, $validated, $user) {
+            $record = Submission::lockForUpdate()->findOrFail($submission->id);
+            $student = $record->student()->lockForUpdate()->firstOrFail();
+            $record->update([
+                'grade' => $validated['grade'], 'feedback' => $validated['feedback'] ?? null,
+                'status' => 'graded', 'graded_by' => $user->id,
+            ]);
+            $previous = $student->xpTransactions()->where('source_type', Submission::class)
+                ->where('source_id', $record->id)->where('reason', 'like', 'Graded Assignment%')->sum('amount');
+            $percent = 100 * $record->grade / max(1, $record->assignment->max_points);
+            $target = (int) round($percent * ($record->isLate() ? 1 : 2));
+            if ($target !== (int) $previous) {
+                $reason = 'Graded Assignment'.($record->isLate() ? ' (LATE)' : '').': '.$record->assignment->title;
+                \App\Services\GamificationService::awardXpAndEvaluate($student, $target - (int) $previous, $reason, $record);
             }
-
-            \App\Services\GamificationService::awardXpAndEvaluate(
-                $submission->student, 
-                $xpAwarded, 
-                $reason, 
-                $submission
-            );
-        }
+            return $record;
+        });
 
         // Broadcast real-time notification to student
         try {
@@ -271,7 +262,7 @@ class SubmissionController extends Controller
             $query->whereIn('status', ['submitted', 'late', 'graded']);
         }
 
-        $submissions = $query->latest('submitted_at')->paginate(30);
+        $submissions = $query->latest('submitted_at')->orderByDesc('id')->paginate(30)->withQueryString();
 
         // Group by assignment_id for display
         $grouped = [];

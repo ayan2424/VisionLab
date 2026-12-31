@@ -6,9 +6,11 @@ import { MagneticButton } from '@/components/ui/Primitives';
 
 export default function Login({
     status,
+    canRegister = false,
     canResetPassword = true,
 }: {
     status?: string | null;
+    canRegister?: boolean;
     canResetPassword?: boolean;
 }) {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -112,7 +114,7 @@ export default function Login({
                 </form>
 
                 <div className="rounded-2xl bg-vl-surface/80 p-5 text-xs leading-relaxed text-vl-ink-secondary">
-                    Accounts are provisioned by campus administrators. Need access for a department?{' '}
+                    {canRegister ? <Link href="/register" className="font-semibold text-sky-500">Create a student account</Link> : 'Accounts are provisioned by campus administrators.'} Need access for a department?{' '}
                     <Link href="/contact" prefetch="hover" className="font-medium text-sky-500 hover:underline">
                         Request a Campus Pilot
                     </Link>

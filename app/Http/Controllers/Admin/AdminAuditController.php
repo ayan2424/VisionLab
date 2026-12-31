@@ -18,10 +18,10 @@ class AdminAuditController extends Controller
         }
 
         if ($request->has('user_id') && $request->user_id !== '') {
-            $query->where('user_id', $request->user_id);
+            $query->where('actor_id', $request->user_id);
         }
 
-        $audits = $query->latest()->paginate(50);
+        $audits = $query->latest()->orderByDesc('id')->paginate(50)->withQueryString();
 
         $filters = $request->only(['action', 'user_id']);
         return Inertia::render('Admin/Audits/Index', compact('audits', 'filters'));

@@ -88,6 +88,19 @@ class AssessmentIntegrityTest extends TestCase
         $this->assertSame('late', $this->draft->refresh()->status);
     }
 
+    public function test_regrading_late_work_applies_only_the_difference_in_normalized_xp(): void
+    {
+        $this->assignment->update(['max_points' => 20, 'due_date' => now()->subDay()]);
+        $this->draft->update(['submitted_at' => now(), 'status' => 'late']);
+        $before = $this->student->fresh()->xp;
+        $this->actingAs($this->teacher);
+        foreach ([[20,100], [20,100], [10,50], [0,0]] as [$grade,$xp]) {
+            $this->patch(route('submissions.grade', $this->draft), compact('grade'))->assertRedirect();
+            $this->assertEquals($before + $xp, $this->student->fresh()->xp);
+        }
+        $this->assertSame(3, $this->student->xpTransactions()->where('source_id', $this->draft->id)->count());
+    }
+
     public function test_exam_persists_and_both_chat_and_pending_approvals_follow_it(): void
     {
         $data = ['title' => 'Exam', 'starter_language' => 'python', 'max_points' => 20, 'is_locked' => true];

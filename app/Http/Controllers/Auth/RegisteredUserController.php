@@ -18,8 +18,12 @@ class RegisteredUserController extends Controller
     /**
      * Display the registration view.
      */
-    public function create(): RedirectResponse
+    public function create()
     {
+        if (\App\Models\SystemConfig::getVal('flag_registration_open', false)) {
+            return \Inertia\Inertia::render('Auth/Register');
+        }
+
         return redirect()->route('login')->with('status', 'Registration is managed by campus administration.');
     }
 
@@ -30,6 +34,7 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless(\App\Models\SystemConfig::getVal('flag_registration_open', false), 405);
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
@@ -52,6 +57,7 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
 
         Auth::login($user);
+        $request->session()->regenerate();
 
         return redirect(route('dashboard', absolute: false));
     }

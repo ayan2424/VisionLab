@@ -22,9 +22,9 @@ class AdminFeeChallanController extends Controller
             'subtitle' => 'Issue and inspect student tuition & lab fee vouchers.',
             'basePath' => '/admin/challans',
             'createLabel' => 'Issue Challan',
-            'canEdit' => false,
+            'canEdit' => true,
             'canView' => true,
-            'canDelete' => false,
+            'canDelete' => true,
             'columns' => [
                 ['key' => 'challan_number', 'label' => 'Voucher #', 'mono' => true],
                 ['key' => 'student', 'label' => 'Student'],
@@ -42,14 +42,25 @@ class AdminFeeChallanController extends Controller
         return Inertia::render('Admin/Erp/ChallanShow', compact('challan'));
     }
 
+    public function edit(FeeChallan $challan)
+    {
+        abort_if($challan->status === 'paid', 409, 'Paid vouchers cannot be modified.');
+        return $this->form($challan);
+    }
+
     public function create()
+    {
+        return $this->form(null);
+    }
+
+    private function form(?FeeChallan $challan)
     {
         $students = \App\Models\User::where('role', 'student')->orderBy('name')->get(['id', 'name', 'student_id']);
         return Inertia::render('Admin/Erp/ResourceForm', [
-            'title' => 'Issue Fee Challan',
+            'title' => $challan ? 'Edit Fee Challan' : 'Issue Fee Challan',
             'subtitle' => 'Generate a new tuition or laboratory fee voucher.',
-            'submitUrl' => '/admin/challans',
-            'method' => 'post',
+            'submitUrl' => $challan ? '/admin/challans/'.$challan->id : '/admin/challans',
+            'method' => $challan ? 'put' : 'post',
             'cancelUrl' => '/admin/challans',
             'fields' => [
                 ['name' => 'user_id', 'label' => 'Student', 'type' => 'select', 'required' => true,
@@ -59,20 +70,51 @@ class AdminFeeChallanController extends Controller
                 ['name' => 'late_fee', 'label' => 'Late Surcharge', 'type' => 'number'],
                 ['name' => 'due_date', 'label' => 'Due Date', 'type' => 'date', 'required' => true],
             ],
-            'initialValues' => ['user_id' => '', 'challan_number' => '', 'amount' => 0, 'late_fee' => 0, 'due_date' => ''],
+            'initialValues' => $challan?->only(['user_id', 'challan_number', 'amount', 'late_fee', 'due_date']) ?? ['user_id' => '', 'challan_number' => '', 'amount' => 0, 'late_fee' => 0, 'due_date' => ''],
         ]);
+    }
+
+    private function values(Request $request, ?FeeChallan $challan = null): array
+    {
+        $unique = \Illuminate\Validation\Rule::unique('fee_challans', 'challan_number');
+        if ($challan) {
+            $unique->ignore($challan);
+        }
+        $values = $request->validate([
+            'user_id' => ['required', \Illuminate\Validation\Rule::exists('users', 'id')->where('role', 'student')],
+            'challan_number' => ['required', 'string', 'max:150', $unique],
+            'amount' => 'required|numeric|min:0|max:99999999.99',
+            'late_fee' => 'nullable|numeric|min:0|max:99999999.99',
+            'due_date' => 'required|date',
+        ]);
+        $values['late_fee'] ??= 0;
+        return $values;
+    }
+
+    public function update(Request $request, FeeChallan $challan)
+    {
+        $values = $this->values($request, $challan);
+        abort_if($challan->status === 'paid', 409);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($challan, $values) {
+            $locked = FeeChallan::lockForUpdate()->findOrFail($challan->id);
+            abort_if($locked->status === 'paid', 409);
+            $before = $locked->toArray();
+            $locked->update($values);
+            \App\Models\AuditLog::record('challan_updated', 'FeeChallan', $locked->id, $before, $locked->toArray());
+        });
+        return redirect()->route('admin.challans.index')->with('success', 'Fee challan updated.');
+    }
+
+    public function destroy(FeeChallan $challan)
+    {
+        abort_unless(FeeChallan::whereKey($challan->id)->where('status', '!=', 'paid')->delete(), 409);
+        \App\Models\AuditLog::record('challan_deleted', 'FeeChallan', $challan->id, $challan->toArray());
+        return redirect()->route('admin.challans.index')->with('success', 'Fee challan deleted.');
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'challan_number' => 'required|string|unique:fee_challans',
-            'amount' => 'required|numeric',
-            'late_fee' => 'nullable|numeric',
-            'due_date' => 'required|date',
-        ]);
-
+        $validated = $this->values($request);
         FeeChallan::create($validated);
         return redirect()->route('admin.challans.index')->with('success', 'Fee Challan created successfully.');
     }

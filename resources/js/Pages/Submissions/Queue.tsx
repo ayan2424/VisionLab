@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/Pagination';
 import React from 'react';
 import { Link, router } from '@inertiajs/react';
 import { CheckCircle2, CheckSquare, Clock, AlertTriangle } from 'lucide-react';
@@ -179,6 +180,7 @@ export default function SubmissionsQueue({
                         </div>
                     )}
                 </SpotlightSurface>
+                <Pagination links={submissions.links} />
             </div>
         </PortalLayout>
     );

@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/Pagination';
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Cpu, Edit, Plus, Search, ShieldCheck, Trash2 } from 'lucide-react';
@@ -143,6 +144,7 @@ export default function AdminExtensionsIndex({ extensions, search: initialSearch
                         </div>
                     )}
                 </SpotlightSurface>
+                <Pagination links={extensions.links} />
             </div>
         </PortalLayout>
     );

@@ -23,6 +23,7 @@ class AdminEmployeeController extends Controller
             'title' => 'Staff & Faculty Directory',
             'subtitle' => 'Manage institutional HR records, designations, and payroll baselines.',
             'basePath' => '/admin/employees',
+            'canView' => true,
             'createLabel' => 'Add Employee',
             'columns' => [
                 ['key' => 'name', 'label' => 'Employee'],
@@ -72,6 +73,14 @@ class AdminEmployeeController extends Controller
 
         Employee::create($validated);
         return redirect()->route('admin.employees.index')->with('success', 'Employee record created successfully.');
+    }
+
+    public function show(Employee $employee)
+    {
+        return Inertia::render('Admin/Erp/Record', [
+            'title' => 'Employee', 'basePath' => '/admin/employees',
+            'record' => $employee->only(array_merge(['id'], $employee->getFillable())),
+        ]);
     }
 
     public function edit(Employee $employee)

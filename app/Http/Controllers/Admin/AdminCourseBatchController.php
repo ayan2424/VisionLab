@@ -27,6 +27,7 @@ class AdminCourseBatchController extends Controller
             'title' => 'Course Batches',
             'subtitle' => 'Schedule student cohorts, rooms, and assigned instructors.',
             'basePath' => '/admin/batches',
+            'canView' => true,
             'createLabel' => 'Create Batch',
             'columns' => [
                 ['key' => 'title', 'label' => 'Batch Title'],
@@ -93,6 +94,14 @@ class AdminCourseBatchController extends Controller
 
         CourseBatch::create($validated);
         return redirect()->route('admin.batches.index')->with('success', 'Batch created successfully.');
+    }
+
+    public function show(CourseBatch $batch)
+    {
+        return Inertia::render('Admin/Erp/Record', [
+            'title' => 'Course batch', 'basePath' => '/admin/batches',
+            'record' => $batch->only(array_merge(['id'], $batch->getFillable())),
+        ]);
     }
 
     public function edit(CourseBatch $batch)

@@ -9,6 +9,7 @@ interface SystemIndexProps {
 }
 
 function isFlagEnabled(configs: SystemIndexProps['configs'], key: string): boolean {
+    if (!configs[key]) return ['flag_ai_enabled', 'global_allow_marketplace'].includes(key);
     const raw = configs[key]?.value;
     return raw === true || raw === 'true' || raw === '1';
 }
@@ -58,7 +59,7 @@ export default function AdminSystemIndex({ configs }: SystemIndexProps) {
                         {[
                             { id: 'ai_enabled', label: 'Enable VisionLab AI Tutor & HITL Patch Gate' },
                             { id: 'global_allow_marketplace', label: 'Allow Global Offline VSIX Registry Sync' },
-                            { id: 'registration_open', label: 'Allow Open Registration (Disabled by Campus Policy)' },
+                            { id: 'registration_open', label: 'Allow student self-registration' },
                         ].map((item) => (
                             <label
                                 key={item.id}

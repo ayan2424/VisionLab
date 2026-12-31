@@ -12,18 +12,20 @@ use Throwable;
 
 class ContactController extends Controller
 {
+    public function index()
+    {
+        return \Inertia\Inertia::render('Admin/Inquiries', [
+            'inquiries' => \Illuminate\Support\Facades\DB::table('contact_inquiries')->latest('id')->paginate(20),
+        ]);
+    }
+
     public function submit(StoreContactRequest $request): RedirectResponse
     {
         $validated = $request->validated();
 
-        Log::info('VisionLab campus pilot inquiry submitted', [
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'institution' => $validated['institution'],
-            'role' => $validated['role'] ?? 'unspecified',
-            'cohort_size' => $validated['cohort_size'] ?? 'unspecified',
-            'ip' => $request->ip(),
-            'submitted_at' => now()->toIso8601String(),
+        $receipt = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\DB::table('contact_inquiries')->insert($validated + [
+            'receipt' => $receipt, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
         $recipient = (string) config('mail.from.address', '');
@@ -49,16 +51,17 @@ class ContactController extends Controller
                         ->replyTo($validated['email'], $validated['name'])
                         ->subject('[VisionLab Pilot] ' . $validated['institution']);
                 });
+                if (!in_array(config('mail.default'), ['log', 'array'], true)) {
+                    \Illuminate\Support\Facades\DB::table('contact_inquiries')->where('receipt', $receipt)
+                        ->update(['sent_at' => now(), 'updated_at' => now()]);
+                }
             } catch (Throwable $exception) {
-                Log::warning('Campus pilot inquiry mail delivery skipped; inquiry preserved in application log.', [
-                    'institution' => $validated['institution'],
-                    'error' => $exception->getMessage(),
-                ]);
+                Log::warning('Campus inquiry saved. Mail delivery failed.', ['receipt' => $receipt]);
             }
         }
 
         return redirect()
             ->route('contact')
-            ->with('status', 'Your campus pilot request has been recorded. Our engineering team will respond within one business day.');
+            ->with('status', "Request received. Your reference is {$receipt}.");
     }
 }

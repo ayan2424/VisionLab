@@ -20,6 +20,7 @@ class AdminLibraryController extends Controller
             'title' => 'Campus Library Catalog',
             'subtitle' => 'Track department textbooks, reference manuals, and shelf availability.',
             'basePath' => '/admin/library',
+            'canView' => true,
             'createLabel' => 'Add Book',
             'columns' => [
                 ['key' => 'title', 'label' => 'Title'],
@@ -62,6 +63,14 @@ class AdminLibraryController extends Controller
 
         LibraryBook::create($validated);
         return redirect()->route('admin.library.index')->with('success', 'Book added successfully.');
+    }
+
+    public function show(LibraryBook $library)
+    {
+        return Inertia::render('Admin/Erp/Record', [
+            'title' => 'Book', 'basePath' => '/admin/library',
+            'record' => $library->only(array_merge(['id'], $library->getFillable())),
+        ]);
     }
 
     public function edit(LibraryBook $library)

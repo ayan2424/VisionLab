@@ -19,13 +19,14 @@ export default function AdminAuditsIndex({
     filters,
 }: {
     audits: { data: AuditRow[]; links?: Array<{ url: string | null; label: string; active: boolean }> };
-    filters?: { action?: string };
+    filters?: { action?: string; user_id?: string };
 }) {
     const [action, setAction] = useState(filters?.action ?? '');
 
+    const [actor, setActor] = useState(filters?.user_id ?? '');
     const applySearch = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get('/admin/audits', action ? { action } : {}, { preserveState: true });
+        router.get('/admin/audits', { action: action || undefined, user_id: actor || undefined }, { preserveState: true });
     };
 
     return (
@@ -41,6 +42,10 @@ export default function AdminAuditsIndex({
                             placeholder="Filter by action name..."
                             className="vl-input w-full !rounded-full pl-11"
                         />
+                        <div className="flex items-center gap-3 pt-2">
+                            <input type="number" min="1" aria-label="Actor ID" placeholder="Actor ID" className="vl-input" value={actor} onChange={e => setActor(e.target.value)} />
+                            <button className="vl-btn-secondary">Filter</button>
+                        </div>
                     </form>
                     <StatusPill tone="teal">
                         <ShieldCheck className="h-3.5 w-3.5" />

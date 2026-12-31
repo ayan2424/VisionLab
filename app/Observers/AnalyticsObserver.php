@@ -27,7 +27,7 @@ class AnalyticsObserver
             \App\Models\AnalyticsEvent::create([
                 'user_id' => $userId,
                 'event_type' => $eventType,
-                'event_data' => $model->getChanges() ?: $model->toArray(),
+                'event_data' => $model->only(['id', 'status', 'role', 'course_id', 'assignment_id', 'student_id']),
                 'resource_type' => get_class($model),
                 'resource_id' => $model->id,
             ]);

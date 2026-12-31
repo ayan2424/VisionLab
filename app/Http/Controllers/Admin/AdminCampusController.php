@@ -16,6 +16,7 @@ class AdminCampusController extends Controller
             'title' => 'Campuses',
             'subtitle' => 'Manage physical university campuses and contact endpoints.',
             'basePath' => '/admin/campuses',
+            'canView' => true,
             'createLabel' => 'Add Campus',
             'columns' => [
                 ['key' => 'name', 'label' => 'Campus Name'],
@@ -64,6 +65,14 @@ class AdminCampusController extends Controller
 
         Campus::create($validated);
         return redirect()->route('admin.campuses.index')->with('success', 'Campus created successfully.');
+    }
+
+    public function show(Campus $campus)
+    {
+        return Inertia::render('Admin/Erp/Record', [
+            'title' => 'Campus', 'basePath' => '/admin/campuses',
+            'record' => $campus->only(array_merge(['id'], $campus->getFillable())),
+        ]);
     }
 
     public function edit(Campus $campus)

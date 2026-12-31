@@ -42,17 +42,7 @@ class AdminQuotaController extends Controller
                 'timeout_minutes' => $qData['timeout_minutes'],
             ]);
 
-            AuditLog::create([
-                'user_id' => auth()->id(),
-                'action' => 'admin_updated_quota',
-                'resource_type' => 'WorkspaceQuota',
-                'resource_id' => $quota->id,
-                'details' => [
-                    'old' => $oldData,
-                    'new' => $quota->toArray(),
-                ],
-                'ip_address' => request()->ip(),
-            ]);
+            AuditLog::record('admin_updated_quota', 'WorkspaceQuota', $quota->id, $oldData, $quota->fresh()->toArray());
         }
 
         return back()->with('success', 'Quotas updated successfully.');

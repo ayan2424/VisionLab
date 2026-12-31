@@ -21,6 +21,7 @@ class AdminDepartmentController extends Controller
             'title' => 'Academic Departments',
             'subtitle' => 'Organize faculties and academic divisions per campus.',
             'basePath' => '/admin/departments',
+            'canView' => true,
             'createLabel' => 'Add Department',
             'columns' => [
                 ['key' => 'name', 'label' => 'Department'],
@@ -67,6 +68,14 @@ class AdminDepartmentController extends Controller
 
         Department::create($validated);
         return redirect()->route('admin.departments.index')->with('success', 'Department created successfully.');
+    }
+
+    public function show(Department $department)
+    {
+        return Inertia::render('Admin/Erp/Record', [
+            'title' => 'Department', 'basePath' => '/admin/departments',
+            'record' => $department->only(array_merge(['id'], $department->getFillable())),
+        ]);
     }
 
     public function edit(Department $department)

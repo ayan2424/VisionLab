@@ -80,7 +80,8 @@ class Workspace extends Model
 
     public function permitsAi(): bool
     {
-        return !$this->assignment_id || $this->assignment?->permitsAi() === true;
+        return SystemConfig::getVal('flag_ai_enabled', true)
+            && (!$this->assignment_id || $this->assignment?->permitsAi() === true);
     }
 
     public function assignment(): BelongsTo

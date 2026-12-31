@@ -55,7 +55,7 @@ class GamificationService
                 UserBadge::awardOnce($user->id, 'submission_10', 'Homework Hero', 'Completed 10 assignments', '📚', 'assignment');
             }
             
-            $perfectScores = \App\Models\Submission::where('student_id', $user->id)->where('status', 'graded')->where('grade', '>=', 100)->count();
+            $perfectScores = \App\Models\Submission::where('student_id', $user->id)->where('status', 'graded')->whereHas('assignment', fn ($q) => $q->whereColumn('assignments.max_points', 'submissions.grade'))->count();
             if ($perfectScores >= 1) {
                 UserBadge::awardOnce($user->id, 'perfect_score_1', 'Perfectionist', 'Got a 100% on an assignment', '💯', 'assignment');
             }

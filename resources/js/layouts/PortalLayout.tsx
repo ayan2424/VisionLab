@@ -193,6 +193,7 @@ export function PortalLayout({
                         { label: 'Templates', href: '/admin/templates', icon: Layers, matchPrefix: '/admin/templates' },
                         { label: 'VSIX Extensions', href: '/admin/extensions', icon: Cpu, matchPrefix: '/admin/extensions' },
                         { label: 'Resource Quotas', href: '/admin/quotas', icon: Sliders },
+                        { label: 'Pilot inquiries', href: '/admin/inquiries', icon: FileCode2 },
                         { label: 'Audit Trail', href: '/admin/audits', icon: FileCode2 },
                         { label: 'Webhooks', href: '/admin/webhooks', icon: Webhook, matchPrefix: '/admin/webhooks' },
                         { label: 'System Config', href: '/admin/system', icon: Wrench },

@@ -23,6 +23,7 @@ class PortalAiController extends Controller
 
     public function chat(Request $request): JsonResponse
     {
+        abort_unless(\App\Models\SystemConfig::getVal('flag_ai_enabled', true), 403, 'AI is disabled by your institution.');
         $validated = $request->validate([
             'message'           => 'required|string|max:2000',
             'page_url'          => 'nullable|string|max:255',
@@ -53,6 +54,9 @@ class PortalAiController extends Controller
 
             $reply = $this->aiService->getDirectCompletion($systemPrompt, $prompt);
 
+            if (str_starts_with($reply, 'Error generating') || $reply === 'No summary generated.') {
+                return response()->json(['message' => 'The AI provider could not complete your request.'], 502);
+            }
             return response()->json([
                 'reply'         => $reply,
                 'mode'          => 'live_llm',

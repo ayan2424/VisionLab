@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/Pagination';
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Plus, Search, ShieldOff, UserCheck } from 'lucide-react';
@@ -173,6 +174,7 @@ export default function AdminUsersIndex({
                         </table>
                     </div>
                 </SpotlightSurface>
+                <Pagination links={users.links} />
             </div>
         </PortalLayout>
     );

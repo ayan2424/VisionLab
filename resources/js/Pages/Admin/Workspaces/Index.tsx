@@ -1,3 +1,4 @@
+import { Pagination } from '@/components/Pagination';
 import React from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ExternalLink, Square, Terminal } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function AdminWorkspacesIndex({
     workspaces,
     statusFilter,
 }: {
-    workspaces: { data: AdminWorkspaceItem[]; total: number };
+    workspaces: { data: AdminWorkspaceItem[]; total: number; links?: import("@/components/Pagination").PageLink[] };
     statusFilter?: string;
 }) {
     const filterBy = (nextStatus: string) => {
@@ -129,6 +130,7 @@ export default function AdminWorkspacesIndex({
                         </table>
                     </div>
                 </SpotlightSurface>
+                <Pagination links={workspaces.links} />
             </div>
         </PortalLayout>
     );

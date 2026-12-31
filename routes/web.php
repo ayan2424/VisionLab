@@ -197,6 +197,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('employees', \App\Http\Controllers\Admin\AdminEmployeeController::class);
         Route::resource('library', \App\Http\Controllers\Admin\AdminLibraryController::class);
 
+        Route::get('/inquiries', [\App\Http\Controllers\ContactController::class, 'index'])->name('inquiries.index');
+
         // Audit Logs
         Route::get('/audits', [\App\Http\Controllers\Admin\AdminAuditController::class, 'index'])->name('audits.index');
 

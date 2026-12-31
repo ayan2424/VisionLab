@@ -113,7 +113,7 @@ export default function ErpResourceIndex({
                                                             <Eye className="h-3.5 w-3.5" />
                                                         </Link>
                                                     )}
-                                                    {canEdit && (
+                                                    {canEdit && row.status !== 'paid' && (
                                                         <Link
                                                             href={`${basePath}/${row.id}/edit`}
                                                             className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-vl-surface-raised text-vl-ink-secondary hover:text-sky-500"
@@ -122,7 +122,7 @@ export default function ErpResourceIndex({
                                                             <Edit className="h-3.5 w-3.5" />
                                                         </Link>
                                                     )}
-                                                    {canDelete && (
+                                                    {canDelete && row.status !== 'paid' && (
                                                         <button
                                                             type="button"
                                                             onClick={() => {
