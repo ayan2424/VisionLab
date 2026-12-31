@@ -36,6 +36,7 @@ return [
     ],
 
     'github' => [
+        'deploy_runner' => env('VISIONLAB_DEPLOY_RUNNER'),
         'webhook_secret' => env('GITHUB_WEBHOOK_SECRET'),
     ],
 

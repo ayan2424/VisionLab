@@ -135,3 +135,10 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:30,1'])
         Route::post('/start', 'start');
         Route::post('/end', 'end');
     });
+
+Route::middleware(['auth:sanctum', 'account.active', 'throttle:30,1'])
+    ->prefix('workspace/{workspace:slug}/chat')
+    ->controller(\App\Http\Controllers\WorkspaceChatController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+    });

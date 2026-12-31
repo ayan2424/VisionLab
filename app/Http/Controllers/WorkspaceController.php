@@ -44,7 +44,11 @@ class WorkspaceController extends Controller
         $templates = \App\Models\WorkspaceTemplate::where('is_active', true)->get();
 
         return Inertia::render('Workspace/Create', [
-            'templates' => $templates,
+            'templates' => $templates->map(fn ($template) => [
+                ...$template->only('id', 'name', 'description', 'language'),
+                'appearance' => $template->appearance(),
+                'hasTask' => $template->launchTask() !== null,
+            ]),
         ]);
     }
 
@@ -53,7 +57,7 @@ class WorkspaceController extends Controller
     {
         $request->validate([
             'name'        => 'required|string|max:100|regex:/^[a-zA-Z0-9\-_ ]+$/',
-            'template_id' => 'required|exists:workspace_templates,id',
+            'template_id' => 'required|exists:workspace_templates,id,is_active,1',
         ]);
 
         $user = Auth::user();

@@ -77,7 +77,7 @@ export default function AdminTemplateForm({ template }: { template?: TemplateRec
                                 <input id="git_url" type="url" value={form.data.git_url} onChange={(e) => form.setData('git_url', e.target.value)} className="vl-input w-full" />
                             </div>
                             <div className="space-y-1.5">
-                                <label htmlFor="start_command" className="block text-xs font-medium text-vl-ink-secondary">Start Command</label>
+                                <label htmlFor="start_command" className="block text-xs font-medium text-vl-ink-secondary">Start Command (new project task)</label>
                                 <input id="start_command" type="text" value={form.data.start_command} onChange={(e) => form.setData('start_command', e.target.value)} className="vl-input w-full font-mono" />
                             </div>
                         </div>
@@ -93,7 +93,7 @@ export default function AdminTemplateForm({ template }: { template?: TemplateRec
                         </div>
 
                         <div className="space-y-1.5">
-                            <label htmlFor="ui_parameters" className="block text-xs font-medium text-vl-ink-secondary">UI Parameters (JSON)</label>
+                            <label htmlFor="ui_parameters" className="block text-xs font-medium text-vl-ink-secondary">Template card icon and theme (JSON)</label>
                             <textarea id="ui_parameters" rows={3} value={form.data.ui_parameters} onChange={(e) => form.setData('ui_parameters', e.target.value)} className="vl-input w-full font-mono text-xs" />
                             {form.errors.ui_parameters && <p className="text-xs text-rose-500">{form.errors.ui_parameters}</p>}
                         </div>

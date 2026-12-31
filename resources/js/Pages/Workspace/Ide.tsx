@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo, StatusPill, ThemeToggle } from '@/components/ui/Primitives';
 
+import { WorkspaceChat } from '@/components/WorkspaceChat';
 import { WorkspaceCall } from '@/components/WorkspaceCall';
 
 interface IdeProps {
@@ -205,6 +206,7 @@ export default function WorkspaceIde({
                         <RefreshCw className="h-3.5 w-3.5" />
                     </Link>
 
+                    {!isAssignmentLocked && <WorkspaceChat key={workspace.slug} slug={workspace.slug} />}
                     {videoEnabled && !isAssignmentLocked && <WorkspaceCall slug={workspace.slug} />}
                     <ThemeToggle className="!h-7 !w-7 !rounded-full" />
                 </div>

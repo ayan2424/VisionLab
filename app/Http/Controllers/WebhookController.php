@@ -10,6 +10,8 @@ class WebhookController extends Controller
 {
     public function deploy(Request $request)
     {
+        $runner = config('services.github.deploy_runner');
+        if (!$runner) return response()->json(['message' => 'Automatic deployment is disabled.'], 503);
         $secret = config('services.github.webhook_secret');
         
         if (!$secret) {
@@ -37,19 +39,34 @@ class WebhookController extends Controller
             return response()->json(['message' => 'Ignoring push to non-main branch']);
         }
 
-        Log::info('GitHub webhook verified. Starting deployment background task...');
-
-        // Execute the deploy script in the background
-        $scriptPath = base_path('deploy.sh');
-        
-        if (!file_exists($scriptPath)) {
-            Log::error('Deployment script not found at: ' . $scriptPath);
-            return response()->json(['error' => 'Deployment script not found'], 500);
+        $commit = $request->input('after');
+        if ($request->header('X-GitHub-Event') !== 'push' || $request->input('repository.full_name') !== 'ayan2424/VisionLab'
+            || !is_string($commit) || !preg_match('/^[a-f0-9]{40}$/D', $commit)) {
+            return response()->json(['message' => 'Unexpected event or repository.'], 422);
+        }
+        if (!str_starts_with($runner, '/') || !is_file($runner) || !is_executable($runner)) {
+            return response()->json(['message' => 'Release runner is unavailable.'], 503);
         }
 
-        // Run bash script in the background and discard output to prevent hanging
-        exec("nohup bash {$scriptPath} > /dev/null 2>&1 &");
-
-        return response()->json(['message' => 'Deployment triggered successfully']);
+        // The operator-owned runner must verify the approved commit and its pinned image digests.
+        $lock = \Illuminate\Support\Facades\Cache::lock('release:deploy', 660);
+        if (!$lock->get()) return response()->json(['message' => 'Deployment in progress.'], 409);
+        try {
+            if (\Illuminate\Support\Facades\Cache::has('release:done:'.$commit)) {
+                return response()->json(['message' => 'Already deployed.']);
+            }
+            $process = new Process([$runner, $commit]);
+            $process->setTimeout(600)->disableOutput();
+            if ($process->run() !== 0) {
+                return response()->json(['message' => 'Release runner failed.'], 502);
+            }
+            \Illuminate\Support\Facades\Cache::put('release:done:'.$commit, true, now()->addDays(30));
+            return response()->json(['message' => 'Deployment completed.', 'commit' => $commit]);
+        } catch (\Throwable $error) {
+            report($error);
+            return response()->json(['message' => 'Release runner interrupted.'], 502);
+        } finally {
+            $lock->release();
+        }
     }
 }

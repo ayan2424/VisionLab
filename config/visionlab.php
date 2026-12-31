@@ -6,6 +6,9 @@ return [
     | Container Configuration
     |--------------------------------------------------------------------------
     */
+    'quota_volume_driver' => env('VISIONLAB_QUOTA_VOLUME_DRIVER'),
+    'internal_probe' => env('VISIONLAB_INTERNAL_PROBE', false),
+    'extension_volume' => env('VISIONLAB_EXTENSION_VOLUME'),
     'container_prefix' => env('VISIONLAB_CONTAINER_PREFIX', 'vl-ws-'),
     'container_image'  => env('VISIONLAB_CONTAINER_IMAGE', 'visionlab/workspace:latest'),
     'storage_path'     => env('VISIONLAB_STORAGE_PATH', storage_path('workspaces')),

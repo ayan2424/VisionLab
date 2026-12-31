@@ -18,7 +18,7 @@ class WorkspaceTemplateSeeder extends Seeder
                 'name' => 'HTML / CSS / JS',
                 'description' => 'A basic static web project with an index.html, style.css, and app.js.',
                 'language' => 'html',
-                'start_command' => 'python3 -m http.server 8080',
+                'start_command' => 'python3 -m http.server 3000',
                 'is_active' => true,
                 'nix_config' => <<<NIX
 { pkgs ? import <nixpkgs> {} }:
@@ -48,14 +48,14 @@ echo "body { font-family: sans-serif; text-align: center; margin-top: 50px; }" >
 echo "console.log('App loaded!');" > app.js
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'html', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'html', 'theme' => 'dark'],
             ],
             // 2. React (Vite)
             [
                 'name' => 'React 18 (Vite)',
                 'description' => 'A modern React Single Page Application powered by Vite and Node 20.',
                 'language' => 'javascript',
-                'start_command' => 'npm run dev -- --host 0.0.0.0 --port 8080',
+                'start_command' => 'npm run dev -- --host 0.0.0.0 --port 3000',
                 'is_active' => true,
                 'nix_config' => <<<NIX
 { pkgs ? import <nixpkgs> {} }:
@@ -73,7 +73,7 @@ if [ ! -f "package.json" ]; then
     npm install
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'react', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'react', 'theme' => 'dark'],
             ],
             // 3. Next.js
             [
@@ -97,7 +97,7 @@ if [ ! -f "package.json" ]; then
     rm -rf temp-app
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'javascript', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'javascript', 'theme' => 'dark'],
             ],
             // 4. Node.js Express
             [
@@ -120,7 +120,7 @@ if [ ! -f "package.json" ]; then
 cat <<EOF > index.js
 const express = require('express');
 const app = express();
-const port = process.env.PORT || 8080;
+const port = process.env.PORT || 3000;
 
 app.get('/', (req, res) => {
   res.send('Hello World from Express!');
@@ -132,14 +132,14 @@ app.listen(port, () => {
 EOF
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'javascript', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'javascript', 'theme' => 'dark'],
             ],
             // 5. PHP (Basic)
             [
                 'name' => 'PHP 8.3 (Basic)',
                 'description' => 'Pure PHP 8.3 environment for scripting and simple web projects.',
                 'language' => 'php',
-                'start_command' => 'php -S 0.0.0.0:8080',
+                'start_command' => 'php -S 0.0.0.0:3000',
                 'is_active' => true,
                 'nix_config' => <<<NIX
 { pkgs ? import <nixpkgs> {} }:
@@ -153,14 +153,14 @@ if [ ! -f "index.php" ]; then
 echo "<?php\n\necho 'Hello from Pure PHP!';\n" > index.php
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'php', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'php', 'theme' => 'dark'],
             ],
             // 6. Laravel 11
             [
                 'name' => 'Laravel 11 (Starter)',
                 'description' => 'A full Laravel 11 framework project ready for development.',
                 'language' => 'php',
-                'start_command' => 'php artisan serve --host=0.0.0.0 --port=8080',
+                'start_command' => 'php artisan serve --host=0.0.0.0 --port=3000',
                 'is_active' => true,
                 'nix_config' => <<<NIX
 { pkgs ? import <nixpkgs> {} }:
@@ -177,12 +177,12 @@ if [ ! -f "artisan" ]; then
     rm -rf temp-app
     chmod -R 775 storage bootstrap/cache
     if [ ! -z "\$VISIONCODE_WORKSPACE_ID" ]; then
-        sed -i 's/APP_URL=.*/APP_URL=https:\/\/'\$VISIONCODE_WORKSPACE_ID'-8080.visionlab.ayan24.me/' .env
+        sed -i 's/APP_URL=.*/APP_URL=https:\/\/'\$VISIONCODE_WORKSPACE_ID'-3000.visionlab.ayan24.me/' .env
     fi
     npm install
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'php', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'php', 'theme' => 'dark'],
             ],
             // 7. Go
             [
@@ -212,7 +212,7 @@ func main() {
 EOF
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'go', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'go', 'theme' => 'dark'],
             ],
             // 8. Python
             [
@@ -239,7 +239,7 @@ if [ ! -f "main.py" ]; then
 echo "print('Hello World from Python!')" > main.py
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'python', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'python', 'theme' => 'dark'],
             ],
             // 9. C/C++
             [
@@ -277,7 +277,7 @@ run: main
 EOF
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'cpp', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'cpp', 'theme' => 'dark'],
             ],
             // 10. Java
             [
@@ -300,7 +300,7 @@ if [ ! -f "pom.xml" ]; then
     rm -rf my-app
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'java', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'java', 'theme' => 'dark'],
             ],
             // 11. C# (.NET)
             [
@@ -323,14 +323,14 @@ if [ ! -f "Program.cs" ] && [ ! -f "*.csproj" ]; then
     rm -rf temp-app
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'csharp', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'csharp', 'theme' => 'dark'],
             ],
             // 12. Flutter
             [
                 'name' => 'Flutter (Web)',
                 'description' => 'Flutter SDK for web applications.',
                 'language' => 'dart',
-                'start_command' => 'flutter run -d web-server --web-port 8080 --web-hostname 0.0.0.0',
+                'start_command' => 'flutter run -d web-server --web-port 3000 --web-hostname 0.0.0.0',
                 'is_active' => true,
                 'nix_config' => <<<NIX
 { pkgs ? import <nixpkgs> {} }:
@@ -346,7 +346,7 @@ if [ ! -f "pubspec.yaml" ]; then
     rm -rf temp_app
 fi
 BASH,
-                'ui_parameters' => json_encode(['icon' => 'flutter', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'flutter', 'theme' => 'dark'],
             ],
             // 13. Full Stack
             [
@@ -368,7 +368,7 @@ pkgs.mkShell {
 }
 NIX,
                 'bootstrap_script' => "#!/bin/sh\necho 'Full Stack Ready'",
-                'ui_parameters' => json_encode(['icon' => 'globe', 'theme' => 'dark']),
+                'ui_parameters' => ['icon' => 'globe', 'theme' => 'dark'],
             ]
         ];
 

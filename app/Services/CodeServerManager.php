@@ -43,14 +43,30 @@ class CodeServerManager
         $volumeName = "vl_ws_{$workspace->id}_data";
         $basePath = "/home/coder/{$workspace->slug}";
 
-        $process = new Process([$this->dockerCmd(), 'volume', 'create', $volumeName]);
-        $process->run();
-        
+        $quota = $this->resolveQuota($workspace);
+        $driver = config('visionlab.quota_volume_driver');
+        $volume = [$this->dockerCmd(), 'volume', 'create'];
+        if ($driver) {
+            $size = $quota['disk_mb'].'m';
+            array_push($volume, '--driver', $driver, '--opt', 'size='.$size);
+        }
+        if ((new Process([...$volume, $volumeName]))->run() !== 0) return null;
+        if ($driver) {
+            $inspect = new Process([$this->dockerCmd(), 'volume', 'inspect', $volumeName]);
+            if ($inspect->run() !== 0) return null;
+            $info = json_decode($inspect->getOutput(), true)[0] ?? [];
+            // Existing volumes are never resized or replaced during boot.
+            if (($info['Driver'] ?? null) !== $driver || ($info['Options']['size'] ?? null) !== $size) {
+                Log::error('Workspace volume requires operator migration', ['workspace' => $workspace->id]);
+                return null;
+            }
+        }
+
         $chownCmd = [
             $this->dockerCmd(), 'run', '--rm', '-v', "{$volumeName}:{$basePath}", 'alpine', 'chown', '1000:1000', $basePath
         ];
         $process = new Process($chownCmd);
-        $process->run();
+        if ($process->run() !== 0) return null;
 
         // 1. Seed the default files and configs into the Docker volume (if not already seeded).
         $this->ensureWorkspaceDirectory($workspace);
@@ -85,8 +101,6 @@ class CodeServerManager
         // Remove any stale container with the same name
         $this->removeContainer($name);
 
-        // Resolve resource quota
-        $quota = $this->resolveQuota($workspace);
 
         $image = config('visionlab.container_image', 'visionlab/workspace:latest');
         
@@ -103,6 +117,7 @@ class CodeServerManager
             mkdir($extensionsPath, 0755, true);
         }
 
+        $extensionsPath = config('visionlab.extension_volume') ?: $extensionsPath;
         $disableMarketplace = false;
         // Global override check
         $globalAllowMarketplace = (bool) \App\Models\SystemConfig::getVal('global_allow_marketplace', true);
@@ -122,7 +137,7 @@ class CodeServerManager
             '-v', "vl_ws_{$workspace->id}_data:/home/coder/{$workspace->slug}",
             '-v', "visionlab_nix_store:/nix",
             '-v', "{$extensionsPath}:/var/opt/extensions:ro",
-            '-p', "{$port}:8080",
+            '-p', "127.0.0.1:{$port}:8080",
             '-e', "PASSWORD={$token}",
             '-e', "VISIONCODE_API_TOKEN=" . ($workspace->owner?->createToken('workspace')->plainTextToken ?? ''),
             '-e', "VISIONCODE_WORKSPACE_ID={$workspace->id}",
@@ -483,6 +498,18 @@ JS;
         }
 
         try {
+            if (config('visionlab.internal_probe')) {
+                $get = function (string $path) use ($workspace): string {
+                    $process = new Process([$this->dockerCmd(), 'exec', '-u', '1000', 'vl_ws_'.$workspace->id,
+                        'curl', '--fail', '--silent', '--max-time', '3', '--max-filesize', '4194304',
+                        'http://127.0.0.1:8080'.$path]);
+                    $process->setTimeout(5);
+                    return $process->run() === 0 ? $process->getOutput() : '';
+                };
+                $health = json_decode($get('/healthz'), true);
+                return in_array($health['status'] ?? '', ['alive', 'expired'], true)
+                    && str_contains($get('/?folder='.rawurlencode('/home/coder/'.$workspace->slug)), 'vscode-workbench');
+            }
             $base = "http://127.0.0.1:{$workspace->port}";
             $client = \Illuminate\Support\Facades\Http::withoutRedirecting()->timeout(3);
             $health = $client->get($base.'/healthz');
@@ -1156,6 +1183,14 @@ SH;
     private function injectVisionConfig(Workspace $workspace): void
     {
         if ($workspace->template_id && $workspace->template) {
+            if ($task = $workspace->template->launchTask()) {
+                // Preserve imported project tasks. Use VS Code's native task runner with explicit user invocation.
+                $seed = $this->executeDockerFileCommand($workspace, [
+                    'sh', '-ec', 'cd "$1"; test ! -L .vscode; mkdir -p .vscode; if [ ! -e .vscode/tasks.json ]; then set -C; cat > .vscode/tasks.json; fi',
+                    'seed-task', '/home/coder/'.$workspace->slug,
+                ], json_encode($task, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));
+                if (!$seed->isSuccessful()) throw new \RuntimeException('Could not seed the workspace launch task.');
+            }
             if (!empty($workspace->template->nix_config) || !empty($workspace->template->bootstrap_script)) {
                 $this->createFile($workspace, '.vision', true);
                 

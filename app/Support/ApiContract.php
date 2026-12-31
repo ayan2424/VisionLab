@@ -40,6 +40,7 @@ final class ApiContract
                 'completions' => ['messages' => 'array'],
                 default => [],
             };
+            if ($method === 'post' && str_ends_with($path, '/chat')) $fields = ['message' => 'string'];
             if ($fields) {
                 $schema = ['type' => 'object', 'required' => array_keys($fields)];
                 foreach ($fields as $field => $type) $schema['properties'][$field] = ['type' => $type];

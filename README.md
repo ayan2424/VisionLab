@@ -1,179 +1,58 @@
-# VisionLab — Ultimate AI-Powered Collaborative Learning Platform
+# VisionLab
 
+VisionLab is a learning portal for coding labs. React and TypeScript render the public pages, authentication, dashboards, workspace frame and administration screens. Vite builds these assets. Laravel 11 handles routing, Inertia data, authorization, APIs, jobs, storage and the initial HTML document.
 
-**Competition-grade ecosystem for Aptech Vision 2026**
+## Local portal
 
-VisionLab is a revolutionary platform that replaces Google Classroom, Zoom, and GitHub Copilot with a single, unified, dark-themed ecosystem. It spawns real **VS Code (code-server) Docker containers** for every workspace, featuring real-time multiplayer collaboration, integrated video conferencing, and an autonomous AI agent directly inside the IDE.
+Use PHP 8.4 with GD, SQLite or MySQL, Composer 2, Node 22 and npm. Use a separate development database. Check the database target before running migrations. A fresh local checkout can start with SQLite.
 
-**Tech Stack:** Laravel 11 · MySQL 8 · Blade & Tailwind CSS (Custom Dark Theme) · Docker (code-server) · Laravel Reverb (WebSockets) · Anthropic Claude Opus · Jitsi Meet · PWA
-
----
-
-## 🌟 Key Features
-
-1. **Classroom Management:** Full LMS capabilities including courses, enrollments, announcements, assignments, and automated grading pipelines.
-2. **Real-Time Docker IDEs:** Spawns an isolated `code-server` Docker container for every workspace. No bare Monaco editor—students get the full VS Code experience with terminals and extensions.
-3. **Multiplayer Collaboration:** Real-time cursor syncing, live code broadcasting, and presence avatars powered by Laravel Reverb and custom VS Code extensions.
-4. **VisionLab Agent (AI):** A heavily customized integration of the open-source **Continue** extension. Features include:
-   - **`/ask`**: Intelligent chat and codebase explanation.
-   - **`/plan`**: Strategic planning with a one-click `[🚀 Start Implementation]` button.
-   - **`/agent`**: Autonomous coding agent that proposes patches which you can approve/reject via our custom Diff Viewer.
-5. **Video Conferencing:** Integrated Jitsi Meet white-label video calls embedded directly within the workspace.
-6. **Admin & Instructor Control:** Toggle IDE extensions globally or per-workspace, monitor real-time analytics, and manage user roles.
-7. **PWA Ready:** Installable Progressive Web App with offline fallback pages, precached assets, and web-push notifications.
-
----
-
-## 📋 Prerequisites
-
-| Tool | Version | Purpose |
-|------|---------|---------|
-| **PHP** | 8.3+ | Backend framework (Laravel 11) |
-| **Composer** | 2.x | PHP dependency management |
-| **Node.js & npm** | 20+ | Frontend asset building (Vite) |
-| **MySQL** | 8.0+ | Relational database |
-| **Docker** | Latest | **MANDATORY** for spawning workspace IDEs |
-
----
-
-## 🚀 Quick Start (Copy-Paste)
-
-### 1. Install Dependencies
-```bash
-git clone <your-repo-url> visionlab
-cd visionlab
-
+```sh
+test -e .env || cp .env.example .env
 composer install
-npm install
-```
-
-### 2. Environment Setup
-```bash
-cp .env.example .env
+# Generate the key only for a new environment with an empty APP_KEY
 php artisan key:generate
-```
-
-Edit your `.env` file to configure your MySQL connection and API Keys:
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=visionlab
-DB_USERNAME=root
-DB_PASSWORD=
-
-# Required for the VisionLab Agent
-ANTHROPIC_API_KEY=sk-ant-api03-... 
-
-# Real-time WebSocket (Reverb)
-REVERB_APP_ID=181307
-REVERB_APP_KEY=visionlab_key
-REVERB_APP_SECRET=visionlab_secret
-REVERB_HOST=localhost
-REVERB_PORT=8080
-REVERB_SCHEME=http
-
-VITE_REVERB_APP_KEY="${REVERB_APP_KEY}"
-VITE_REVERB_HOST="${REVERB_HOST}"
-VITE_REVERB_PORT="${REVERB_PORT}"
-VITE_REVERB_SCHEME="${REVERB_SCHEME}"
-```
-
-### 3. Database Migration
-VisionLab ships with the pre-packaged, rebranded **VisionLab Agent** integrated directly into the codebase. No external downloading or building is required!
-
-```bash
-# Ensure MySQL Server is running, then migrate and seed the database
-php artisan migrate:fresh --seed
-```
-
-### 4. Build Frontend Assets
-```bash
+touch database/database.sqlite
+php artisan migrate
+npm ci
+npm run typecheck
 npm run build
+php artisan serve --host=127.0.0.1
 ```
 
-### 5. Start the Services
-You need **three terminals** open to run the full ecosystem:
+Use the setup key only once. Changing it later invalidates encrypted data. Start a worker with `php artisan queue:work` when the queue connection is asynchronous. Run `php artisan schedule:work` separately for background maintenance. Run `npm run dev` for hot reload. Offline fallback requires a production asset build and HTTPS or localhost.
 
-**Terminal 1: Laravel Web Server**
-```bash
-php artisan serve
+For isolated tests use `APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit`. Keep any example or seeded accounts in disposable development databases. Review old migrations before upgrading a populated environment. In particular, the July 13 cleanup drops several legacy tables. Export any existing recordings or chat history first.
+
+## What each integration requires
+
+| Area | Portal behavior and prerequisites |
+| --- | --- |
+| Coursework | Submission freezes saved text files from the assignment workspace. Save before submitting. Unsaved editor buffers, binary uploads, hidden and dependency directories are outside the text snapshot. Check the receipt and file list. |
+| Exams and review | Exam mode restricts app-managed AI, calls and chat. It cannot lock down the student's computer. Telemetry needs a reporting client. Paste events alone do not identify the author. |
+| AI | Enable the admin flag and supply the configured provider key and model. Execute Plan requires an approved plan. Review each proposed change separately. Provider and streaming tests use simulated responses. |
+| Workspaces | Supply a tested native IDE image, protected Docker access, an authenticated IDE proxy, the workspace network and the helper image. The checked-in archives do not supply the complete source tree. Verify the editor opens, retains files and installs extensions before use. |
+| Templates | The launch command creates a manual **VisionLab: Start project** task on first seed. Existing task files are preserved. Reserve port 8080 for the editor. Template JSON supports icon and light or dark theme for the template card. |
+| Quotas | Memory and CPU apply at launch. Disk size is advisory by default. Only set VISIONLAB_QUOTA_VOLUME_DRIVER for a persistent driver supporting the size option in megabytes. A conflicting existing volume fails boot and needs a backed-up migration. Verify enforcement on that driver. |
+| Collaboration | Workspace chat persists messages. The portal reads recent messages and polls for updates. Reverb carries presence and events to compatible clients. Multi-user document editing still requires native client validation. |
+| Jitsi | Use a trusted JWT-enabled host, VISIONLAB_JITSI_DOMAIN, VISIONLAB_JITSI_APP_ID, VISIONLAB_JITSI_JWT_SECRET of at least 32 bytes and the video admin flag. Opening a room issues a short-lived join token. Closing a workspace call stops portal access. Media termination, attendance and capture require the conferencing service. |
+| Recordings | Import authorized Jibri output with `php artisan recordings:import ROOM_UUID /private/path/video.mp4`. WebM is also accepted. Run the worker. Admin review is linked from the inbox. Approved video playback requires workspace access. Automatic Jibri ingestion is pending. |
+| Notifications | Grade alerts persist in the portal inbox. Browser delivery requires VAPID keys and consent. Outbound event hooks need an HTTPS destination and an asynchronous worker for retries. Set a secret to enable the X-VisionLab-Signature header. |
+| Observability | /up reports process liveness. /healthz and /api/health check database, Redis, storage and active Reverb. AI and Jitsi credentials are configuration indicators. |
+
+[OpenAPI route inventory](public/api-docs/openapi.yaml) covers health endpoints and Sanctum routes. Run `php artisan api:contract > public/api-docs/openapi.yaml` after changing those routes. The test suite checks for drift.
+
+## Container verification and manual releases
+
+Build the backend and web targets from the same revision. The optional BuildKit secret build_ca supplies an environment-specific CA bundle during dependency installation. No environment file, storage tree or cached Laravel configuration belongs in the image.
+
+```sh
+docker build --target backend -t visionlab-local:review .
+docker build --target web -t visionlab-web:review .
+docker compose -f docker-compose.prod.yml config --quiet
 ```
 
-**Terminal 2: Reverb WebSocket Server (For Collab & Live Sync)**
-```bash
-php artisan reverb:start --debug
-```
+The Compose check requires APP_KEY, DB_PASSWORD and MYSQL_ROOT_PASSWORD. Configure a separate application user, MySQL database, Redis, Reverb credentials, HTTPS URL and TLS files under docker/nginx/ssl. The workspace profile creates an isolated network. Provision a restricted Docker endpoint separately. The portal has no default host socket mount. Run `bash scripts/check-workspaces.sh` against the workspace daemon. The packaged editor must support the readiness probe and the authenticated proxy before enabling workspaces.
 
-**Terminal 3: Horizon / Queue Worker (For background AI processing)**
-```bash
-php artisan queue:work
-```
+Pushes to main run portal checks. Publishing requires manual workflow dispatch on main. Review the two SHA-256 image references in the release artifact and export VISIONLAB_IMAGE and VISIONLAB_WEB_IMAGE. Validate them with `bash scripts/check-release.sh`. Only on an approved release host, with a verified backup, the matching revision and VISIONLAB_PUBLIC_URL set, run `bash scripts/deploy-release.sh`. The script checks the running image references, readiness and asset manifest. Keep the previous digests and a database recovery procedure available.
 
-*(Ensure Docker Desktop / Docker Daemon is running in the background!)*
-
----
-
-## 🔑 Demo Credentials
-
-| Role | Email | Password | Access |
-|------|-------|----------|--------|
-| **Admin** | admin@visionlab.test | password | Analytics, Global Extension Controls, Demo Script |
-| **Instructor** | instructor@visionlab.test | password | Course Creation, Assignments, IDE + Collab |
-| **Student** | student@visionlab.test | password | Course Enrollment, Submissions, IDE + Collab |
-
----
-
-## 🧠 AI Agent Modes & One-Click Execution
-
-Open any Workspace IDE. The VisionLab Agent is pre-installed. Type the following slash commands in the AI chat:
-
-1. Type `/plan Create a new profile settings view`.
-2. The AI will generate a detailed architectural plan.
-3. At the bottom of the plan, a **`[🚀 Start Implementation]`** button will appear.
-4. Click the button. The backend autonomously takes over, reads the plan, and triggers the `propose_patch` pipeline.
-5. The **Diff Viewer** automatically pops up in your IDE, allowing you to Approve & Apply the generated code.
-
----
-
-## 🛠️ Project Architecture
-
-```
-visionlab/
-├── app/
-│   ├── Http/Controllers/     ← Classroom, Workspaces, Video, Admin
-│   ├── Services/
-│   │   ├── AiService.php         ← Core AI logic, Anthropic API streaming
-│   │   ├── AiSandbox.php         ← Restricts AI writes to specific folders
-│   │   └── CodeServerManager.php ← Docker orchestration for workspaces
-├── resources/
-│   ├── views/                ← Blade Templates (Dark Theme, Glassmorphism)
-│   └── js/                   ← Alpine.js, Echo listeners, PWA registration
-├── storage/
-│   └── extensions/           
-│       ├── rebrand_continue.php        ← Script to build visionlab-ai.vsix
-│       ├── visioncode-collab/          ← Custom VS Code Collab extension
-│       └── visioncode-patch-reviewer/  ← Custom Diff Viewer extension
-└── public/
-    └── serviceworker.js      ← PWA Offline fallback and caching
-```
-
----
-
-## 🛑 Troubleshooting
-
-### Docker Containers Failing to Start
-- Ensure Docker is running (`docker info`).
-- Ensure port 9000-9100 are free (VisionLab dynamically assigns ports to `code-server` containers).
-
-### Real-Time Sync Not Working
-- Ensure `php artisan reverb:start` is actively running.
-- Check browser console for WebSocket connection refused errors (verify `.env` Reverb host/port match the frontend).
-
-### AI Agent Not Responding
-- Verify `ANTHROPIC_API_KEY` is set in `.env`.
-- Ensure the `php storage/extensions/rebrand_continue.php` script ran successfully and generated `visionlab-ai.vsix`.
-
----
-
-*Built by the VisionForge Team for Aptech Vision 2026. Excellence is not an act, but a habit.*
+Inbound deployment is disabled by default. The optional GitHub webhook needs GITHUB_WEBHOOK_SECRET and an absolute executable VISIONLAB_DEPLOY_RUNNER on an operator-controlled host. The runner receives one validated main commit SHA and must verify its approval, resolve the immutable release pair and return zero only after verifying deployment. Do not point this variable at a checkout script. No deployment credentials are needed for local tests.

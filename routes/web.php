@@ -72,6 +72,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('portal.ai.chat');
 
     // ── Workspace ──────────────────────────────────────────────────────
+    Route::get('/workspace/{workspace}/chat', [\App\Http\Controllers\WorkspaceChatController::class, 'index']);
+    Route::post('/workspace/{workspace}/chat', [\App\Http\Controllers\WorkspaceChatController::class, 'store'])->middleware('throttle:30,1');
     Route::prefix('workspace/{workspace:slug}/video')->middleware('throttle:30,1')
         ->controller(\App\Http\Controllers\WorkspaceCallController::class)->group(function () {
             Route::get('/status', 'status');

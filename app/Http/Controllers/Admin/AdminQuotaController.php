@@ -12,10 +12,8 @@ class AdminQuotaController extends Controller
 {
     public function index()
     {
-        // For simplicity, we just list the global/role-based quotas.
-        // A complete implementation would also list course or user-specific overrides.
         $quotas = WorkspaceQuota::orderBy('scope')->get();
-        return Inertia::render('Admin/Quotas/Index', compact('quotas'));
+        return Inertia::render('Admin/Quotas/Index', ['quotas' => $quotas, 'diskDriver' => config('visionlab.quota_volume_driver')]);
     }
 
     public function updateGlobal(Request $request)
@@ -24,9 +22,9 @@ class AdminQuotaController extends Controller
             'quotas' => 'required|array',
             'quotas.*.id' => 'required|exists:workspace_quotas,id',
             'quotas.*.max_workspaces' => 'required|integer|min:1',
-            'quotas.*.memory_mb' => 'required|integer',
-            'quotas.*.cpu_shares' => 'required|integer',
-            'quotas.*.disk_mb' => 'required|integer',
+            'quotas.*.memory_mb' => 'required|integer|min:32',
+            'quotas.*.cpu_shares' => 'required|integer|between:2,262144',
+            'quotas.*.disk_mb' => 'required|integer|min:1',
             'quotas.*.timeout_minutes' => 'required|integer|min:5',
         ]);
 

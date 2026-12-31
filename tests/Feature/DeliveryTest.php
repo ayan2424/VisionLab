@@ -57,6 +57,18 @@ class DeliveryTest extends TestCase
         $this->assertCount(0, $user->routeNotificationForWebPush());
     }
 
+    public function test_deployment_is_opt_in_and_does_not_claim_success_with_a_missing_runner(): void
+    {
+        $path = '/api/webhook/deploy';
+        config(['services.github.deploy_runner' => null]);
+        $this->postJson($path)->assertStatus(503);
+        config(['services.github.deploy_runner' => '/nonexistent/runner', 'services.github.webhook_secret' => 'example']);
+        $event = ['repository' => ['full_name' => 'ayan2424/VisionLab'], 'ref' => 'refs/heads/main', 'after' => str_repeat('a', 40)];
+        $this->postJson($path, $event, ['X-Hub-Signature-256' => 'invalid'])->assertForbidden();
+        $this->postJson($path, $event, ['X-GitHub-Event' => 'push',
+            'X-Hub-Signature-256' => 'sha256='.hash_hmac('sha256', json_encode($event), 'example')])->assertStatus(503);
+    }
+
     public function test_public_app_shell_links_to_the_installable_manifest(): void
     {
         $this->get('/')->assertSee('rel="manifest"', false);

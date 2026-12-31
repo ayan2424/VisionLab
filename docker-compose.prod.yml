@@ -1,136 +1,110 @@
-version: '3.8'
+x-app: &app
+  image: ${VISIONLAB_IMAGE:-visionlab-local:review}
+  restart: unless-stopped
+  working_dir: /var/www/html
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_KEY:?Supply an application key}
+    DB_CONNECTION: mysql
+    DB_HOST: visionlab-mysql
+    DB_DATABASE: ${DB_DATABASE:-visionlab}
+    DB_USERNAME: ${DB_USERNAME:-visionlab}
+    DB_PASSWORD: ${DB_PASSWORD:?Supply a database password}
+    REDIS_HOST: visionlab-redis
+    REDIS_CLIENT: predis
+    REDIS_QUEUE_RETRY_AFTER: "660"
+    QUEUE_CONNECTION: redis
+    REVERB_HOST: visionlab-reverb
+    REVERB_PORT: "8080"
+    REVERB_SCHEME: http
+    VISIONLAB_INTERNAL_PROBE: "true"
+    VISIONLAB_EXTENSION_VOLUME: visionlab-extensions
+  depends_on:
+    visionlab-mysql:
+      condition: service_healthy
+    visionlab-redis:
+      condition: service_healthy
+  volumes:
+    - visionlab-storage:/var/www/html/storage
+    - visionlab-extensions:/var/www/html/storage/app/private/extensions
+  security_opt:
+    - no-new-privileges:true
 
 services:
   visionlab-app:
-    build:
-      context: .
-      dockerfile: docker/app/Dockerfile
-    image: ghcr.io/visionlab-edu/visionlab-app:latest
-    container_name: visionlab-app
-    restart: unless-stopped
-    working_dir: /var/www/html
-    environment:
-      - APP_ENV=production
-      - APP_DEBUG=false
-    volumes:
-      - .:/var/www/html
-      - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      - visionlab-mysql
-      - visionlab-redis
-    networks:
-      - visionlab-network
-    security_opt:
-      - no-new-privileges:true
+    <<: *app
 
   visionlab-queue:
-    image: ghcr.io/visionlab-edu/visionlab-app:latest
-    container_name: visionlab-queue
-    restart: unless-stopped
-    command: php artisan horizon
-    working_dir: /var/www/html
-    volumes:
-      - .:/var/www/html
-      - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      - visionlab-app
-      - visionlab-redis
-    networks:
-      - visionlab-network
-    security_opt:
-      - no-new-privileges:true
+    <<: *app
+    user: www-data
+    command: php artisan queue:work redis --tries=4 --timeout=600 --sleep=2 --max-time=3600
+    stop_grace_period: 11m
 
   visionlab-reverb:
-    image: ghcr.io/visionlab-edu/visionlab-app:latest
-    container_name: visionlab-reverb
-    restart: unless-stopped
-    command: php artisan reverb:start --host="0.0.0.0" --port=8080
-    working_dir: /var/www/html
-    ports:
-      - "8080:8080"
-    volumes:
-      - .:/var/www/html
-    depends_on:
-      - visionlab-app
-      - visionlab-redis
-    networks:
-      - visionlab-network
-    security_opt:
-      - no-new-privileges:true
+    <<: *app
+    user: www-data
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
 
   visionlab-scheduler:
-    image: ghcr.io/visionlab-edu/visionlab-app:latest
-    container_name: visionlab-scheduler
-    restart: unless-stopped
-    command: sh -c "while [ true ]; do php artisan schedule:run --verbose --no-interaction & sleep 60; done"
-    working_dir: /var/www/html
-    volumes:
-      - .:/var/www/html
-      - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      - visionlab-app
-    networks:
-      - visionlab-network
-    security_opt:
-      - no-new-privileges:true
+    <<: *app
+    user: www-data
+    command: php artisan schedule:work
+
+  # Keep the API, FPM, database and Redis off the student network.
+  workspace-network:
+    image: alpine
+    command: ["true"]
+    networks: [workspaces]
+    restart: "no"
+    profiles: [workspaces]
 
   visionlab-nginx:
-    image: nginx:alpine
-    container_name: visionlab-nginx
+    image: ${VISIONLAB_WEB_IMAGE:-visionlab-web:review}
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - .:/var/www/html
-      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
-      - ./docker/nginx/ssl:/etc/nginx/ssl
-    depends_on:
-      - visionlab-app
-    networks:
-      - visionlab-network
+      - ./docker/nginx/ssl:/etc/nginx/ssl:ro
+    depends_on: [visionlab-app, visionlab-reverb]
 
   visionlab-mysql:
     image: mysql:8.0
-    container_name: visionlab-mysql
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-visionlab}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Supply a separate MySQL root password}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Supply a database password}
       MYSQL_USER: ${DB_USERNAME:-visionlab}
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      interval: 5s
+      retries: 24
     volumes:
       - visionlab-mysql-data:/var/lib/mysql
-    networks:
-      - visionlab-network
 
   visionlab-redis:
     image: redis:7-alpine
-    container_name: visionlab-redis
     restart: unless-stopped
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 12
     volumes:
       - visionlab-redis-data:/data
-    networks:
-      - visionlab-network
-
-  visionlab-jitsi:
-    image: jitsi/web:latest
-    container_name: visionlab-jitsi
-    restart: unless-stopped
-    ports:
-      - "8443:443"
-    environment:
-      - ENABLE_AUTH=1
-      - AUTH_TYPE=jwt
-      - JWT_APP_ID=${JITSI_APP_ID}
-      - JWT_APP_SECRET=${JITSI_APP_SECRET}
-    networks:
-      - visionlab-network
 
 networks:
-  visionlab-network:
-    driver: bridge
+  workspaces:
+    name: visionlab-workspace-net
 
 volumes:
+  visionlab-storage:
+  visionlab-extensions:
+    name: visionlab-extensions
   visionlab-mysql-data:
   visionlab-redis-data:

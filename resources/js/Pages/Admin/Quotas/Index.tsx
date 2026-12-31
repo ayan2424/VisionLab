@@ -15,7 +15,7 @@ interface QuotaRow {
     timeout_minutes: number;
 }
 
-export default function AdminQuotasIndex({ quotas }: { quotas: QuotaRow[] }) {
+export default function AdminQuotasIndex({ quotas, diskDriver }: { quotas: QuotaRow[]; diskDriver?: string }) {
     const form = useForm({
         quotas: quotas.map((q) => ({ ...q })),
     });
@@ -38,7 +38,7 @@ export default function AdminQuotasIndex({ quotas }: { quotas: QuotaRow[] }) {
                     <div>
                         <h2 className="font-display text-2xl font-semibold text-vl-ink">Compute &amp; Storage Limits</h2>
                         <p className="text-sm text-vl-ink-secondary">
-                            Enforce per-role memory ceilings, CPU weights, persistent volume sizes, and idle auto-stop timers.
+                            {diskDriver ? 'The configured driver must confirm disk capacity at boot. Existing volumes may need migration.' : 'Disk sizes are targets only. The default Docker volume driver does not enforce them.'}
                         </p>
                     </div>
                     <button type="submit" disabled={form.processing} className="vl-btn-primary">
@@ -47,6 +47,7 @@ export default function AdminQuotasIndex({ quotas }: { quotas: QuotaRow[] }) {
                     </button>
                 </div>
 
+                {Object.values(form.errors).map(message => <p key={message} role="alert" className="text-rose-500">{message}</p>)}
                 {form.data.quotas.length === 0 ? (
                     <SpotlightSurface className="p-12 text-center">
                         <Sliders className="mx-auto h-8 w-8 text-vl-ink-muted" />
@@ -60,7 +61,7 @@ export default function AdminQuotasIndex({ quotas }: { quotas: QuotaRow[] }) {
                                     <h3 className="font-display text-base font-semibold capitalize text-vl-ink">
                                         {q.scope} Scope {q.scope_id ? `#${q.scope_id}` : '(Default)'}
                                     </h3>
-                                    <StatusPill tone="sky">Enforced via crun</StatusPill>
+                                    <StatusPill tone="sky">{diskDriver ? 'Disk driver configured' : 'Disk limit inactive'}</StatusPill>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">

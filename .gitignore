@@ -33,3 +33,11 @@ public/.user.ini
 404.html
 index.html
 *.tar.gz
+
+# Host state and downloaded dependencies
+/storage/workspaces/
+/storage/ide-releases/
+**/node_modules/
+*.sqlite
+*.sqlite-*
+*.vsix
