@@ -127,3 +127,11 @@ Route::middleware(['auth:sanctum'])->prefix('extensions')->name('api.extensions.
     Route::get('/{packageIdentifier}/metadata', [\App\Http\Controllers\ExtensionRegistryController::class, 'metadata'])
         ->name('metadata');
 });
+
+Route::middleware(['auth:sanctum', 'account.active', 'throttle:30,1'])
+    ->prefix('workspace/{workspace:slug}/video')
+    ->controller(\App\Http\Controllers\WorkspaceCallController::class)->group(function () {
+        Route::get('/status', 'status');
+        Route::post('/start', 'start');
+        Route::post('/end', 'end');
+    });

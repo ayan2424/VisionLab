@@ -17,7 +17,7 @@ class RecordingApprovedNotification extends Notification
             ->subject('Your Recording Has Been Approved')
             ->line("The recording from room [{$this->recording->room_slug}] has been approved.")
             ->action('Watch Recording', url("/recordings/{$this->recording->id}/playback"))
-            ->line('The link will expire after 60 minutes.');
+            ->line('Sign in to watch this recording.');
     }
 
     public function toArray(object $notifiable): array
@@ -25,6 +25,7 @@ class RecordingApprovedNotification extends Notification
         return [
             'recording_id' => $this->recording->id,
             'action'       => 'recording_approved',
+            'message' => 'Your recording is approved',
         ];
     }
 }

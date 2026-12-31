@@ -21,6 +21,9 @@ class CheckAccountStatus
         $user = $request->user();
 
         if ($user && $user->isSuspended()) {
+            if (!$request->hasSession()) {
+                return response()->json(['message' => 'Account suspended.'], 403);
+            }
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

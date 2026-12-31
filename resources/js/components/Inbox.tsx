@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 
 interface Item {
     id: string;
-    data: { message?: string; submission_id?: number; assignment?: string; grade?: number; max_points?: number };
+    data: { recording_id?: number; action?: string; message?: string; submission_id?: number; assignment?: string; grade?: number; max_points?: number };
 }
 interface Inbox { items: Item[]; count: number; publicKey: string | null }
 
@@ -84,6 +84,8 @@ export function InboxList({ inbox }: { inbox: ReturnType<typeof useInbox> }) {
             try {
                 await send('/inbox/' + id + '/read');
                 inbox.refresh();
+                if (data.recording_id && data.action === 'recording_pending_approval') router.visit('/admin/recordings/' + data.recording_id);
+                if (data.recording_id && data.action === 'recording_approved') window.location.assign('/recordings/' + data.recording_id + '/playback');
                 if (data.submission_id) router.visit('/submissions/' + data.submission_id);
             } catch { setError('Could not mark this item as read.'); }
         }}>

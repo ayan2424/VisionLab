@@ -104,8 +104,7 @@ class HealthController extends Controller
         }
 
         $checks['ai_config'] = filled(config('visionlab.ai.provider')) && filled(config('visionlab.ai.api_key'));
-        $checks['jitsi_config'] = filled(config('visionlab.jitsi.domain')) && filled(config('visionlab.jitsi.app_id'))
-            && filled(config('visionlab.jitsi.jwt_secret'));
+        $checks['jitsi_config'] = WorkspaceCallController::configured();
         $required = ['database', 'redis', 'storage'];
         if (config('broadcasting.default') === 'reverb') $required[] = 'reverb';
         $healthy = !in_array(false, array_intersect_key($checks, array_flip($required)), true);

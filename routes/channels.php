@@ -27,7 +27,8 @@ Broadcast::channel('collab.ws-{workspaceId}', function ($user, $workspaceId) {
 
     $workspace = Workspace::find((int) $workspaceId);
 
-    return $workspace !== null && $user->can('access', $workspace);
+    if (!$workspace || !$user->can('access', $workspace)) return false;
+    return ['id' => $user->id, 'name' => $user->name, 'role' => $user->role];
 });
 
 /*

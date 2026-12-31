@@ -57,6 +57,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/push-subscriptions', 'revoke');
     });
 
+    Route::controller(\App\Http\Controllers\RecordingController::class)->group(function () {
+        Route::get('/admin/recordings/{recording}', 'review');
+        Route::post('/admin/recordings/{recording}', 'decide');
+        Route::get('/recordings/{recording}/playback', 'play');
+    });
+
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -66,6 +72,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('portal.ai.chat');
 
     // ── Workspace ──────────────────────────────────────────────────────
+    Route::prefix('workspace/{workspace:slug}/video')->middleware('throttle:30,1')
+        ->controller(\App\Http\Controllers\WorkspaceCallController::class)->group(function () {
+            Route::get('/status', 'status');
+            Route::post('/start', 'start');
+            Route::post('/end', 'end');
+        });
     Route::get('/workspace', [\App\Http\Controllers\WorkspaceController::class, 'index'])->name('workspace.index');
     Route::get('/workspace/create', [\App\Http\Controllers\WorkspaceController::class, 'create'])->name('workspace.create');
     Route::post('/workspace', [\App\Http\Controllers\WorkspaceController::class, 'store'])->name('workspace.store');

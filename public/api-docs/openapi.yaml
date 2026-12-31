@@ -1,62 +1,837 @@
-openapi: 3.1.0
-info:
-  title: VisionLab API
-  version: 1.0.0
-  description: API documentation for VisionLab's workspace orchestration, collaboration, and learning management platform.
-servers:
-  - url: https://api.visionlab.edu/v1
-    description: Production Server
-  - url: http://localhost/api
-    description: Local Development Server
-components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-security:
-  - bearerAuth: []
-paths:
-  /healthz:
-    get:
-      summary: Health Check
-      description: Returns the health status of all primary dependency probes.
-      responses:
-        '200':
-          description: All systems operational
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-                  checks:
-                    type: object
-        '503':
-          description: Service Unavailable
-  /rooms/{slug}/start:
-    post:
-      summary: Start Video Call
-      description: Returns a Jitsi JWT to authenticate the user for the room.
-      parameters:
-        - name: slug
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Call started successfully.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  active:
-                    type: boolean
-                  room_name:
-                    type: string
-                  jwt:
-                    type: string
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "VisionLab portal API",
+        "version": "1.1.0",
+        "description": "Health and Sanctum route inventory. Selected request schemas are included. Internal callbacks and web session actions are excluded."
+    },
+    "servers": [
+        {
+            "url": "/"
+        }
+    ],
+    "components": {
+        "securitySchemes": {
+            "sanctum": {
+                "type": "http",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "paths": {
+        "/api/ai/execute": {
+            "post": {
+                "summary": "Execute",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "403": {
+                        "description": "Direct execution prohibited"
+                    }
+                }
+            }
+        },
+        "/api/ai/patches/execute-plan": {
+            "post": {
+                "summary": "Api.ai.patches.execute Plan",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "X-Workspace-Id",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "plan",
+                                    "approved"
+                                ],
+                                "properties": {
+                                    "plan": {
+                                        "type": "string"
+                                    },
+                                    "approved": {
+                                        "type": "boolean",
+                                        "enum": [
+                                            true
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/ai/patches/pending": {
+            "get": {
+                "summary": "Api.ai.patches.pending",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                }
+            }
+        },
+        "/api/ai/patches/plans/{session}": {
+            "get": {
+                "summary": "Api.ai.patches.plans.status",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "session",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/ai/patches/{patch}/approve": {
+            "post": {
+                "summary": "Api.ai.patches.approve",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "patch",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/ai/patches/{patch}/reject": {
+            "post": {
+                "summary": "Api.ai.patches.reject",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "patch",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/ai/v1/chat/completions": {
+            "post": {
+                "summary": "Api.ai.chat.completions",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "X-Workspace-Id",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "messages"
+                                ],
+                                "properties": {
+                                    "messages": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "required": [
+                                                "role",
+                                                "content"
+                                            ],
+                                            "properties": {
+                                                "role": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "user",
+                                                        "assistant",
+                                                        "system"
+                                                    ]
+                                                },
+                                                "content": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "stream": {
+                                        "type": "boolean",
+                                        "default": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/extensions": {
+            "get": {
+                "summary": "Api.extensions.index",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                }
+            }
+        },
+        "/api/extensions/{packageIdentifier}/download": {
+            "get": {
+                "summary": "Api.extensions.download",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "packageIdentifier",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/extensions/{packageIdentifier}/metadata": {
+            "get": {
+                "summary": "Api.extensions.metadata",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "packageIdentifier",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/health": {
+            "get": {
+                "summary": "Health",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Required services operational"
+                    },
+                    "503": {
+                        "description": "Unavailable"
+                    }
+                }
+            }
+        },
+        "/api/push-subscriptions": {
+            "post": {
+                "summary": "Push Subscriptions",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                }
+            }
+        },
+        "/api/user": {
+            "get": {
+                "summary": "User",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                }
+            }
+        },
+        "/api/visionguard/forensics": {
+            "get": {
+                "summary": "Api.visionguard.forensics",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                }
+            }
+        },
+        "/api/visionguard/log": {
+            "post": {
+                "summary": "Api.visionguard.log",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                }
+            }
+        },
+        "/api/workspace/{slug}/create-file": {
+            "post": {
+                "summary": "Api.workspace.create File",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "path"
+                                ],
+                                "properties": {
+                                    "path": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workspace/{slug}/delete-file": {
+            "post": {
+                "summary": "Api.workspace.delete File",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "path"
+                                ],
+                                "properties": {
+                                    "path": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workspace/{slug}/files": {
+            "get": {
+                "summary": "Api.workspace.files",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/workspace/{slug}/forensics/sync": {
+            "post": {
+                "summary": "Api.workspace.forensics.sync",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/workspace/{slug}/read-file": {
+            "get": {
+                "summary": "Api.workspace.read File",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "path",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/workspace/{slug}/rename-file": {
+            "post": {
+                "summary": "Api.workspace.rename File",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "old_path",
+                                    "new_path"
+                                ],
+                                "properties": {
+                                    "old_path": {
+                                        "type": "string"
+                                    },
+                                    "new_path": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workspace/{slug}/write-file": {
+            "post": {
+                "summary": "Api.workspace.write File",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "path",
+                                    "content"
+                                ],
+                                "properties": {
+                                    "path": {
+                                        "type": "string"
+                                    },
+                                    "content": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workspace/{workspace}/video/end": {
+            "post": {
+                "summary": "End",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "workspace",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "room_name"
+                                ],
+                                "properties": {
+                                    "room_name": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/workspace/{workspace}/video/start": {
+            "post": {
+                "summary": "Start",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "workspace",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/workspace/{workspace}/video/status": {
+            "get": {
+                "summary": "Status",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "default": {
+                        "description": "Operation result or API error"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "workspace",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ]
+            }
+        },
+        "/healthz": {
+            "get": {
+                "summary": "Health",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Required services operational"
+                    },
+                    "503": {
+                        "description": "Unavailable"
+                    }
+                }
+            }
+        },
+        "/up": {
+            "get": {
+                "summary": "Up",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Process live"
+                    },
+                    "500": {
+                        "description": "Unavailable"
+                    }
+                }
+            }
+        }
+    }
+}

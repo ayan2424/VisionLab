@@ -27,6 +27,7 @@ class RecordingReadyNotification extends Notification
             'recording_id' => $this->recording->id,
             'room_slug'    => $this->recording->room_slug,
             'action'       => 'recording_pending_approval',
+            'message' => 'Review the new workspace recording',
         ];
     }
 }

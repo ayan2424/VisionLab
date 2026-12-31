@@ -94,6 +94,7 @@ class WorkspaceController extends Controller
             'workspace'          => $workspace->fresh(),
             'workspaceName'      => $workspace->name,
             'roomSlug'           => 'ws-' . $workspace->id,
+            'videoEnabled'       => WorkspaceCallController::enabled($workspace),
             'reverbConfig'       => self::reverbConfig(),
             'vscodeUrl'          => null,
             'needsBoot'          => true,

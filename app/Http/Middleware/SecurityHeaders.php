@@ -25,7 +25,10 @@ class SecurityHeaders
             $response->header('X-XSS-Protection', '1; mode=block');
             $response->header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
             $response->header('Referrer-Policy', 'strict-origin-when-cross-origin');
-            $response->header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+            $video = \App\Http\Controllers\WorkspaceCallController::configured()
+                ? 'https://'.config('visionlab.jitsi.domain') : '';
+            $origin = $video ? '"'.$video.'"' : '';
+            $response->header('Permissions-Policy', "geolocation=(), microphone=($origin), camera=($origin)");
 
             // Set CSP - Content Security Policy
             // Allows scripts from self, unsafe-inline for dev, storage.googleapis for Workbox, and jsdelivr/unpkg/spline for 3D graphics
@@ -46,7 +49,7 @@ class SecurityHeaders
                    "font-src 'self' https://fonts.gstatic.com https://cdn.fontshare.com; " .
                    "img-src 'self' data: blob: https: http: https://*.spline.design https://*.amazonaws.com; " .
                    "connect-src " . $allowedConnect . "; " .
-                   "frame-src 'self' https://15.207.144.48:8443 https://*.spline.design; " .
+                   "frame-src 'self' $video https://*.spline.design; " .
                    "worker-src 'self' blob:; " .
                    "child-src 'self' blob:; " .
                    "object-src 'none';";

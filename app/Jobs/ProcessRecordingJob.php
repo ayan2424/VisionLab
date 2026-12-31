@@ -25,9 +25,17 @@ class ProcessRecordingJob implements ShouldQueue
     {
         $recording = Recording::findOrFail($this->recordingId);
 
-        // TODO: integrate with Jitsi recording webhook/S3 path
-        // For now: move status to pending_approval so admin can review
-        $recording->update(['status' => 'pending_approval']);
+        if (!in_array($recording->status, ['recording', 'processing'], true)) return;
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $path = $recording->storage_path;
+        if (!$path || !str_starts_with($path, 'recordings/') || !$disk->exists($path)
+            || !$disk->size($path) || !in_array($disk->mimeType($path), ['video/mp4', 'video/webm'], true)) {
+            throw new \RuntimeException('A private MP4 or WebM recording is required for review.');
+        }
+        $changed = Recording::whereKey($recording->id)->whereIn('status', ['processing', 'recording'])
+            ->update(['status' => 'pending_approval']);
+        if (!$changed) return;
+        $recording->refresh();
 
         // Notify all admins
         $admins = User::where('role', 'admin')->get();
@@ -36,6 +44,6 @@ class ProcessRecordingJob implements ShouldQueue
 
     public function failed(\Throwable $e): void
     {
-        Recording::find($this->recordingId)?->update(['status' => 'failed']);
+        Recording::whereKey($this->recordingId)->whereIn('status', ['recording', 'processing'])->update(['status' => 'failed']);
     }
 }

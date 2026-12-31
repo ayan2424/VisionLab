@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Storage;
 
 class Recording extends Model
 {
+    protected $hidden = ['storage_path', 'playback_url', 'metadata'];
+
     protected $fillable = [
         'room_slug', 'user_id', 'approved_by', 'status',
         'storage_path', 'playback_url', 'started_at', 'ended_at',
@@ -45,6 +47,9 @@ class Recording extends Model
     public function isAccessibleBy(User $user): bool
     {
         if ($user->isAdmin() || $user->id === $this->user_id) return true;
-        return $this->status === 'approved';
+        if ($this->status !== 'approved') return false;
+        $id = \Illuminate\Support\Facades\DB::table('workspace_calls')->where('room', $this->room_slug)->value('workspace_id');
+        $workspace = $id ? Workspace::find($id) : null;
+        return $workspace && $user->can('access', $workspace);
     }
 }
