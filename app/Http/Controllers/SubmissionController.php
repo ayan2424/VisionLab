@@ -132,21 +132,6 @@ class SubmissionController extends Controller
             ->where('student_id', $user->id)
             ->firstOrFail();
 
-        // Start workspace container
-        $serverInfo = app(\App\Services\CodeServerManager::class)->startWorkspace($workspace);
-
-        if (is_array($serverInfo) && isset($serverInfo['port'])) {
-            $cookiePath = str_starts_with($serverInfo['url'], '/ide/')
-                ? '/ide/' . $serverInfo['port']
-                : '/';
-            cookie()->queue(
-                'key',
-                $serverInfo['token'],
-                525600,
-                $cookiePath
-            );
-        }
-
         return Inertia::render('Workspace/Ide', [
             'isAssignmentLocked' => (bool) $assignment->is_locked,
             'user'            => $user,
@@ -154,8 +139,8 @@ class SubmissionController extends Controller
             'workspaceName'   => $assignment->title,
             'roomSlug'        => 'assign-' . $assignment->id . '-' . $user->id,
             'reverbConfig'    => \App\Http\Controllers\WorkspaceController::reverbConfig(),
-            'vscodeUrl'       => $serverInfo['url'] ?? null,
-            'needsBoot'       => !is_array($serverInfo) || empty($serverInfo['url']),
+            'vscodeUrl'       => null,
+            'needsBoot'       => true,
             'assignment'      => $assignment,
             'submission'      => $submission,
         ]);

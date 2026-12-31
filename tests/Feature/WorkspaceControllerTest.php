@@ -115,6 +115,14 @@ class WorkspaceControllerTest extends TestCase
     {
         $data = $this->createWorkspaceForStudent();
 
+        $manager = \Mockery::mock(\App\Services\CodeServerManager::class)->makePartial();
+        $manager->shouldReceive('startWorkspace')->twice()->andReturn(['url' => '/ide/9901', 'port' => 9901, 'token' => 'test']);
+        $manager->shouldReceive('stopWorkspace')->twice()->andReturn(true);
+        $manager->shouldReceive('isWorkspaceReady')->twice()->andReturn(true);
+        $manager->shouldReceive('getStatus')->andReturn(['running' => true, 'url' => '/ide/9901']);
+        $manager->shouldReceive('getStats')->andReturn(null);
+        $this->app->instance(\App\Services\CodeServerManager::class, $manager);
+
         // Start
         $response = $this->actingAs($data['student'])
                          ->post(route('workspace.start', $data['workspace']));
@@ -135,13 +143,77 @@ class WorkspaceControllerTest extends TestCase
         $response = $this->actingAs($data['student'])
                          ->post(route('workspace.process_restart', $data['workspace']));
         $response->assertOk()
-                 ->assertJsonPath('status', 'restarting');
+                 ->assertJsonPath('status', 'running');
 
         // Stop
         $response = $this->actingAs($data['student'])
                          ->post(route('workspace.stop', $data['workspace']));
         $response->assertOk()
                  ->assertJsonPath('status', 'stopped');
+    }
+
+    public function test_failed_runtime_does_not_claim_success_or_delete_data(): void
+    {
+        $data = $this->createWorkspaceForStudent();
+        $manager = \Mockery::mock(\App\Services\CodeServerManager::class)->makePartial();
+        $manager->shouldReceive('isDockerAvailable')->andReturn(false);
+        $this->app->instance(\App\Services\CodeServerManager::class, $manager);
+        $this->actingAs($data['student']);
+        $workspace = $data['workspace'];
+        $this->postJson(route('workspace.start', $workspace))->assertStatus(503)->assertJsonPath('status', 'error');
+        $this->assertSame('error', $workspace->fresh()->status);
+        $this->assertDatabaseCount('xp_transactions', 0);
+        $this->postJson(route('workspace.process_restart', $workspace))->assertStatus(503);
+        $this->delete(route('workspace.destroy', $workspace))->assertSessionHasErrors('workspace');
+        $this->assertModelExists($workspace);
+    }
+
+    public function test_failed_editor_probe_is_not_ready_even_if_health_is_green(): void
+    {
+        $manager = \Mockery::mock(\App\Services\CodeServerManager::class)->makePartial();
+        $manager->shouldReceive('isDockerAvailable')->andReturn(true);
+        $workspace = Workspace::factory()->running()->create(['port' => 9901]);
+        \Illuminate\Support\Facades\Http::fake([
+            '*/healthz' => \Illuminate\Support\Facades\Http::response(['status' => 'alive']),
+            '*' => \Illuminate\Support\Facades\Http::response('Forbidden', 403),
+        ]);
+        $this->assertFalse($manager->isWorkspaceReady($workspace));
+    }
+
+    public function test_rebuild_request_is_persisted_and_ready_sessions_can_renew(): void
+    {
+        $data = $this->createWorkspaceForStudent();
+        $ws = $data['workspace'];
+        $ws->update(['status' => 'running']);
+        $this->withToken($ws->token)->postJson("/api/workspace/{$ws->slug}/trigger-rebuild")
+            ->assertStatus(202)->assertJsonPath('status', 'requested');
+        $this->assertNotNull($ws->refresh()->rebuild_requested_at);
+        $manager = $this->mock(\App\Services\CodeServerManager::class);
+        $manager->shouldReceive('heartbeat')->once()->andReturn(true);
+        $this->actingAs($data['student'])->postJson(route('workspace.heartbeat', $ws))->assertJsonPath('active', true);
+    }
+
+    public function test_course_policy_reaches_new_workspaces_and_stopped_labs_keep_pending_changes(): void
+    {
+        $data = $this->createWorkspaceForStudent();
+        $ws = $data['workspace'];
+        $extension = \App\Models\Extension::create([
+            'name' => 'Course helper', 'package_identifier' => 'lab.helper', 'version' => '1.0.0',
+            'is_active' => true, 'is_global' => false,
+        ]);
+        \App\Models\CourseExtension::create(['course_id' => $ws->course_id, 'extension_id' => $extension->id]);
+        $manager = \Mockery::mock(\App\Services\CodeServerManager::class)->makePartial();
+        $manager->shouldReceive('installExtension')->once()->andReturn(false);
+        $manager->syncBootExtensions($ws);
+        $this->assertSame('failed', $ws->extensions()->sole()->sync_status);
+        $this->actingAs($data['instructor'])->delete(route('workspace.extensions.uninstall', [$ws, $extension]))->assertRedirect();
+        (new \App\Jobs\SyncWorkspaceExtensions($ws->id))->handle($manager);
+        $this->assertSame('pending', $ws->extensions()->sole()->sync_status);
+        $this->assertFalse($ws->extensions()->sole()->is_enabled);
+        \Illuminate\Support\Facades\Queue::fake();
+        $ws->update(['status' => 'running']);
+        $this->post(route('workspace.extensions.install', [$ws, $extension]))->assertRedirect();
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SyncWorkspaceExtensions::class);
     }
 
     // ── Sandboxed File Operations ─────────────────────────────────────────

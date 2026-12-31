@@ -19,7 +19,9 @@ class Workspace extends Model
 {
     use HasFactory;
 
+    protected $hidden = ['token', 'storage_path'];
     protected $fillable = [
+        'session_started_at', 'rebuild_requested_at',
         'course_id', 'assignment_id', 'student_id', 'name', 'slug', 'template_id',
         'container_id', 'port', 'token', 'storage_path',
         'heartbeat_at', 'quota_data', 'proxy_url', 'container_image',
@@ -31,6 +33,8 @@ class Workspace extends Model
         return [
             'quota_data'   => 'array',
             'heartbeat_at' => 'datetime',
+            'session_started_at' => 'datetime',
+            'rebuild_requested_at' => 'datetime',
         ];
     }
 

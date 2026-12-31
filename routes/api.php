@@ -40,11 +40,12 @@ Route::middleware(['auth:sanctum', 'throttle:file-api'])
 // Trigger Rebuild from IDE Extension (Uses Workspace Token instead of Sanctum)
 Route::post('/workspace/{slug}/trigger-rebuild', function(Request $request, $slug) {
     $workspace = \App\Models\Workspace::where('slug', $slug)->firstOrFail();
-    if ($request->bearerToken() !== $workspace->token) {
+    if (!$workspace->token || !hash_equals($workspace->token, (string) $request->bearerToken())) {
         abort(401, 'Unauthorized access from extension.');
     }
-    event(new \App\Events\WorkspaceRebuildingEvent($workspace));
-    return response()->json(['status' => 'triggered']);
+    abort_unless($workspace->isRunning(), 409);
+    $workspace->update(['rebuild_requested_at' => now()]);
+    return response()->json(['status' => 'requested'], 202);
 })->name('api.workspace.trigger-rebuild');
 
 

@@ -22,7 +22,7 @@ class ExtensionSupplyChainTest extends TestCase
         ]);
 
         // Create a dummy vsix file
-        $extensionsPath = storage_path('app/extensions');
+        $extensionsPath = \Illuminate\Support\Facades\Storage::disk('local')->path('extensions');
         if (!is_dir($extensionsPath)) {
             mkdir($extensionsPath, 0755, true);
         }
@@ -51,7 +51,7 @@ class ExtensionSupplyChainTest extends TestCase
             'status' => 'pending'
         ]);
 
-        $extensionsPath = storage_path('app/extensions');
+        $extensionsPath = \Illuminate\Support\Facades\Storage::disk('local')->path('extensions');
         if (!is_dir($extensionsPath)) {
             mkdir($extensionsPath, 0755, true);
         }

@@ -54,8 +54,8 @@ export default function WorkspaceIde({
                     method: 'POST',
                     headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
                 });
-                if (!res.ok) throw new Error('Container startup returned an error.');
                 const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Workspace startup failed.');
                 if (cancelled) return;
 
                 setBootStep(2);
@@ -78,10 +78,7 @@ export default function WorkspaceIde({
                     await new Promise((r) => setTimeout(r, 1500));
                 }
 
-                if (!cancelled && startedUrl) {
-                    setBootStep(3);
-                    setIdeUrl(startedUrl);
-                }
+                if (!cancelled) throw new Error('The editor did not become ready. Retry the launch.');
             } catch (err) {
                 if (!cancelled) {
                     setBootError(err instanceof Error ? err.message : 'Unable to start container.');
@@ -95,6 +92,20 @@ export default function WorkspaceIde({
         };
     }, [workspace.slug, needsBoot, initialUrl]);
 
+    // A focused editor keeps the session open. Background tabs do not renew it.
+    useEffect(() => {
+        if (!ideUrl || bootStep !== 3) return;
+        const renew = () => {
+            if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
+            const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
+            fetch('/workspace/' + workspace.slug + '/heartbeat', {
+                method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+            }).catch(() => undefined);
+        };
+        const timer = window.setInterval(renew, 60000);
+        return () => window.clearInterval(timer);
+    }, [workspace.slug, ideUrl, bootStep]);
+
     // Poll live /status telemetry every 8s
     useEffect(() => {
         let active = true;
@@ -105,6 +116,11 @@ export default function WorkspaceIde({
                 });
                 if (!res.ok || !active) return;
                 const data = await res.json();
+                if (data.rebuild_requested && data.running) {
+                    active = false;
+                    window.location.assign('/workspace/' + workspace.slug + '/rebuild');
+                    return;
+                }
                 if (data.stats) {
                     setCpu(data.stats.CPUPerc || data.stats.cpu || '0%');
                     setMemory(data.stats.MemUsage || data.stats.memory || '—');

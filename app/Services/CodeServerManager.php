@@ -11,9 +11,6 @@ use Symfony\Component\Process\Process;
 /**
  * CodeServerManager — Manages VisionLab IDE Docker containers per workspace.
  *
- * In development (Docker unavailable), returns a fallback URL pointing to
- * a locally running OpenVSCode Server or shows a placeholder UI.
- *
  * In production, spawns a Docker container per workspace using visionlab/workspace (VisionLab IDE).
  * Supports: resource quotas, extension injection, heartbeat, file I/O with
  * realpath-based path traversal protection.
@@ -38,10 +35,8 @@ class CodeServerManager
      */
     public function startWorkspace(Workspace $workspace): ?array
     {
-        // Development mode — Docker not available (check before invoking Docker CLI)
-        if (!$this->isDockerAvailable()) {
-            Log::info("CodeServerManager: Docker unavailable, using dev fallback for workspace {$workspace->name}");
-            return $this->devFallback($workspace);
+        if ($workspace->status === 'archived' || !$this->isDockerAvailable()) {
+            return null;
         }
 
         // 0. Ensure volume exists and root directory has correct permissions BEFORE anything else
@@ -66,7 +61,7 @@ class CodeServerManager
             // Fix: Sync DB state if it's out of sync
             if ($workspace->status !== 'running') {
                 $workspace->update([
-                    'status'       => 'running',
+                    'status'       => 'starting',
                     'container_id' => $existingStatus['container_id'],
                     'port'         => $existingStatus['port'] ?? $workspace->port,
                 ]);
@@ -103,7 +98,7 @@ class CodeServerManager
         $authMode = 'none'; // Permanently disabled password auth as requested
 
         // Local setup of extensions path (still on host, mounted as ro)
-        $extensionsPath = storage_path('app/extensions');
+        $extensionsPath = \Illuminate\Support\Facades\Storage::disk('local')->path('extensions');
         if (!is_dir($extensionsPath)) {
             mkdir($extensionsPath, 0755, true);
         }
@@ -152,9 +147,9 @@ class CodeServerManager
             '-c',
             'if [ -f /home/coder/' . escapeshellarg($workspace->slug) . '/.vision/dev.nix ]; then ' .
             'export NIXPKGS_ALLOW_INSECURE=1; ' .
-            'exec nix-shell /home/coder/' . escapeshellarg($workspace->slug) . '/.vision/dev.nix --run "/usr/bin/entrypoint.sh --auth ' . escapeshellarg($authMode) . ' --bind-addr 0.0.0.0:8080 --disable-telemetry --disable-workspace-trust --trusted-origins https://visionlab.ayan24.me /home/coder/' . escapeshellarg($workspace->slug) . '"; ' .
+            'exec nix-shell /home/coder/' . escapeshellarg($workspace->slug) . '/.vision/dev.nix --run "/usr/bin/visionlab-server --auth ' . escapeshellarg($authMode) . ' --bind-addr 0.0.0.0:8080 --disable-telemetry --disable-workspace-trust --trusted-origins https://visionlab.ayan24.me /home/coder/' . escapeshellarg($workspace->slug) . '"; ' .
             'else ' .
-            'exec /usr/bin/entrypoint.sh --auth ' . escapeshellarg($authMode) . ' --bind-addr 0.0.0.0:8080 --disable-telemetry --disable-workspace-trust --trusted-origins https://visionlab.ayan24.me /home/coder/' . escapeshellarg($workspace->slug) . '; ' .
+            'exec /usr/bin/visionlab-server --auth ' . escapeshellarg($authMode) . ' --bind-addr 0.0.0.0:8080 --disable-telemetry --disable-workspace-trust --trusted-origins https://visionlab.ayan24.me /home/coder/' . escapeshellarg($workspace->slug) . '; ' .
             'fi'
         ]);
 
@@ -177,7 +172,7 @@ class CodeServerManager
         $containerId = trim($process->getOutput());
         $workspace->update([
             'port'         => $port,
-            'status'       => 'running',
+            'status'       => 'starting',
             'container_id' => $containerId,
             'heartbeat_at' => now(),
         ]);
@@ -259,7 +254,7 @@ JS;
             'container_id'    => $containerId,
             'port'            => $port,
             'token'           => $token,
-            'status'          => 'running',
+            'status'          => 'starting',
             'heartbeat_at'    => now(),
             'container_image' => $image,
             'proxy_url'       => $proxyUrl,
@@ -295,23 +290,25 @@ JS;
         $name = 'vl_ws_' . $workspace->id;
 
         if (!$this->isDockerAvailable()) {
-            return true;
+            return false;
         }
-
-        $result = $this->removeContainer($name);
-
-        if ($result) {
-            // Gamification hook: calculate duration from created_at or heartbeat_at (approximate)
-            $durationMinutes = $workspace->heartbeat_at ? $workspace->heartbeat_at->diffInMinutes(now()) : 0;
-            if ($durationMinutes > 0 && $workspace->student) {
-                $xp = min($durationMinutes * 2, 500); // 2 XP per minute, max 500 XP per session to prevent abuse
-                \App\Services\GamificationService::awardXpAndEvaluate($workspace->student, $xp, "Coding Session ({$durationMinutes} mins)", $workspace);
+        if (!$this->removeContainer($name)) {
+            return false;
+        }
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($workspace) {
+            $locked = Workspace::lockForUpdate()->findOrFail($workspace->id);
+            if ($locked->session_started_at && $locked->heartbeat_at) {
+                $minutes = (int) $locked->session_started_at->diffInMinutes($locked->heartbeat_at);
+                if ($minutes > 0 && $locked->owner) {
+                    GamificationService::awardXpAndEvaluate($locked->owner, min($minutes * 2, 500),
+                        "Coding session ({$minutes} mins)", $locked);
+                }
             }
-            
-            $workspace->update(['status' => 'stopped', 'heartbeat_at' => null, 'port' => null]);
-        }
-
-        return $result;
+            $locked->update(['status' => 'stopped', 'heartbeat_at' => null, 'port' => null,
+                'container_id' => null, 'proxy_url' => null, 'session_started_at' => null]);
+            $workspace->refresh();
+            return true;
+        });
     }
 
     /**
@@ -320,12 +317,20 @@ JS;
     public function deleteWorkspace(Workspace $workspace): bool
     {
         // 1. Stop and remove container
-        $this->stopWorkspace($workspace);
+        if ($workspace->storage_path && is_dir($workspace->storage_path)) {
+            Log::warning('Local workspace requires explicit storage cleanup.', ['workspace' => $workspace->id]);
+            return false;
+        }
+        if (!$this->stopWorkspace($workspace)) {
+            return false;
+        }
 
         // 2. Remove the Docker Native Volume
         $volumeName = "vl_ws_{$workspace->id}_data";
         
-        if ($this->isDockerAvailable()) {
+        if (!$this->isDockerAvailable()) {
+            return false;
+        } else {
             $process = new Process([$this->dockerCmd(), 'volume', 'rm', '-f', $volumeName]);
             $process->run();
             
@@ -335,6 +340,7 @@ JS;
                     'volume' => $volumeName,
                     'error' => $process->getErrorOutput()
                 ]);
+                return false;
             } else {
                 Log::info("CodeServerManager: Deleted Docker volume", ['workspace' => $workspace->id, 'volume' => $volumeName]);
             }
@@ -348,22 +354,40 @@ JS;
      */
     public function restartWorkspace(Workspace $workspace): bool
     {
-        $name = 'vl_ws_' . $workspace->id;
+        return $this->bootVerified($workspace, true) !== null;
+    }
 
-        if (!$this->isDockerAvailable()) {
-            return false;
+    public function bootVerified(Workspace $workspace, bool $restart = false): ?array
+    {
+        if ($workspace->status === 'archived') {
+            return null;
         }
-
-        $process = new Process([$this->dockerCmd(), 'restart', $name]);
-        $process->setTimeout(30);
-        $process->run();
-
-        if ($process->isSuccessful()) {
-            $workspace->update(['status' => 'running', 'heartbeat_at' => now()]);
-            return true;
+        try {
+            if ($restart && !$this->stopWorkspace($workspace)) {
+                return null;
+            }
+            $result = $this->startWorkspace($workspace);
+            if ($result && !empty($result['url']) && !empty($result['port'])) {
+                $deadline = microtime(true) + (app()->runningUnitTests() ? 0 : 40);
+                do {
+                    if ($this->isWorkspaceReady($workspace->refresh())) {
+                        $started = Workspace::whereKey($workspace->id)->whereNull('session_started_at')
+                            ->update(['session_started_at' => now()]);
+                        $workspace->update(['status' => 'running', 'heartbeat_at' => now(),
+                            'rebuild_requested_at' => null, 'proxy_url' => $result['url']]);
+                        return $result + ['new_session' => (bool) $started];
+                    }
+                    if (microtime(true) >= $deadline) {
+                        break;
+                    }
+                    usleep(500000);
+                } while (true);
+            }
+        } catch (\Throwable $error) {
+            report($error);
         }
-
-        return false;
+        $workspace->update(['status' => 'error', 'rebuild_requested_at' => null]);
+        return null;
     }
 
     /**
@@ -459,13 +483,14 @@ JS;
         }
 
         try {
-            // Fast ping to the Docker bound port.
-            // If visionlab-ide hasn't bound the internal 8080 port yet, this will fail or timeout.
-            // Using 'localhost' instead of '127.0.0.1' for better Docker Desktop Windows compatibility
-            $response = \Illuminate\Support\Facades\Http::timeout(2)
-                ->get("http://127.0.0.1:{$workspace->port}/healthz");
-
-            return $response->successful();
+            $base = "http://127.0.0.1:{$workspace->port}";
+            $client = \Illuminate\Support\Facades\Http::withoutRedirecting()->timeout(3);
+            $health = $client->get($base.'/healthz');
+            if (!$health->successful() || !in_array($health->json('status'), ['alive', 'expired'], true)) {
+                return false;
+            }
+            $editor = $client->get($base.'/', ['folder' => '/home/coder/'.$workspace->slug]);
+            return $editor->successful() && str_contains($editor->body(), 'vscode-workbench');
         } catch (\Throwable $e) {
             return false;
         }
@@ -1219,7 +1244,7 @@ SH;
         $rm->setTimeout(10);
         $rm->run();
 
-        return $rm->isSuccessful();
+        return $rm->isSuccessful() || str_contains($rm->getErrorOutput(), 'No such container');
     }
 
     public function installExtension(Workspace $workspace, string $identifierOrPath, ?string $expectedChecksum = null): bool
@@ -1230,7 +1255,7 @@ SH;
         if (str_ends_with($identifierOrPath, '.vsix')) {
             // Identifier could be 'extensions/test.vsix' or just 'test.vsix'
             $fileName = basename($identifierOrPath);
-            $vsixPath = storage_path('app/extensions/' . $fileName);
+            $vsixPath = \Illuminate\Support\Facades\Storage::disk('local')->path('extensions/'.$fileName);
             
             if (!file_exists($vsixPath)) {
                 \Illuminate\Support\Facades\Log::error("Extension artifact not found", ['target' => $identifierOrPath]);
@@ -1249,16 +1274,10 @@ SH;
         }
 
         if (str_ends_with($identifierOrPath, '.vsix')) {
-            $extDirName = 'built-in-' . preg_replace('/[^A-Za-z0-9._-]/', '_', pathinfo($fileName, PATHINFO_FILENAME));
-            $cmdStr = 'mkdir -p -- "/tmp/$1" && unzip -q -- "/var/opt/extensions/$2" -d "/tmp/$1" && rm -rf -- "/usr/lib/code-server/lib/vscode/extensions/$1" && mv -- "/tmp/$1/extension" "/usr/lib/code-server/lib/vscode/extensions/$1" && rm -rf -- "/tmp/$1"';
-
-            $process = new Process([
-                $this->dockerCmd(), 'exec', '-u', '1000', $containerName,
-                'sh', '-c', $cmdStr, '--', $extDirName, $fileName,
-            ]);
-        } else {
-            $process = new Process([$this->dockerCmd(), 'exec', '-u', '1000', $containerName, 'code-server', '--install-extension', $identifierOrPath]);
+            $identifierOrPath = '/var/opt/extensions/'.$fileName;
         }
+        $process = new Process([$this->dockerCmd(), 'exec', '-u', '1000', $containerName,
+            '/usr/bin/visionlab-server', '--install-extension', $identifierOrPath, '--force']);
 
         $process->setTimeout(120);
         $process->run();
@@ -1272,7 +1291,7 @@ SH;
     public function uninstallExtension(Workspace $workspace, string $identifier): bool
     {
         $containerName = "vl_ws_{$workspace->id}";
-        $process = new Process([$this->dockerCmd(), 'exec', '-u', '1000', $containerName, 'code-server', '--uninstall-extension', $identifier]);
+        $process = new Process([$this->dockerCmd(), 'exec', '-u', '1000', $containerName, '/usr/bin/visionlab-server', '--uninstall-extension', $identifier]);
         $process->run();
         
         if (!$process->isSuccessful()) {
@@ -1333,53 +1352,40 @@ SH;
         $process = new Process([$this->dockerCmd(), 'exec', $containerName, 'bash', '-c', $script]);
         $process->run();
 
-        // 2. Auto-populate workspace_extensions pivot if empty (first boot)
-        $existingPivots = \App\Models\WorkspaceExtension::where('workspace_id', $workspace->id)->count();
-
-        if ($existingPivots === 0) {
-            // First boot: assign all active global extensions to this workspace
-            $globalExtensions = \App\Models\Extension::where('is_global', true)
-                ->where('is_active', true)
-                ->get();
-
-            foreach ($globalExtensions as $ext) {
-                \App\Models\WorkspaceExtension::create([
-                    'workspace_id'  => $workspace->id,
-                    'extension_id'  => $ext->id,
-                    'is_enabled'    => true,
-                    'policy_source' => 'global_auto',
-                    'sync_status'   => 'pending',
-                ]);
-            }
-
-            Log::info("Auto-populated {$globalExtensions->count()} global extensions for workspace {$workspace->id}");
-        }
-
-        // 3. Install all enabled extensions from the pivot table
-        $enabledExtensions = \App\Models\WorkspaceExtension::with('extension')
-            ->where('workspace_id', $workspace->id)
-            ->where('is_enabled', true)
-            ->get();
-
-        foreach ($enabledExtensions as $wsExt) {
-            $ext = $wsExt->extension;
-            if (!$ext || !$ext->is_active) continue;
-            
-            $identifier = $ext->package_identifier;
-            $target = $ext->artifact_path ?? $identifier;
-            
-            try {
-                $this->installExtension($workspace, $target, $ext->checksum);
-                $wsExt->update(['sync_status' => 'synced']);
-            } catch (\Throwable $e) {
-                $wsExt->update(['sync_status' => 'failed']);
-                Log::warning("Failed to install extension {$identifier}: " . $e->getMessage());
-            }
-        }
-
+        $this->syncBootExtensions($workspace);
     }
 
+    public function syncBootExtensions(Workspace $workspace): void
+    {
+        $ids = $workspace->course_id
+            ? \App\Models\CourseExtension::where('course_id', $workspace->course_id)->pluck('extension_id')->all()
+            : [];
+        $defaults = \App\Models\Extension::where('is_active', true)
+            ->where(fn ($q) => $q->where('is_global', true)->orWhereIn('id', $ids))->get();
 
+        foreach ($defaults as $extension) {
+            $workspace->extensions()->firstOrCreate(['extension_id' => $extension->id], [
+                'is_enabled' => true, 'sync_status' => 'pending',
+                'policy_source' => $extension->is_global ? 'global_auto' : 'course',
+            ]);
+        }
+        foreach ($workspace->extensions()->with('extension')->get() as $row) {
+            $extension = $row->extension;
+            if (!$extension || !$extension->is_active || !$row->is_enabled) {
+                if ($extension && !$row->is_enabled && !$extension->is_builtin) {
+                    $row->update(['sync_status' => 'synced']);
+                }
+                continue;
+            }
+            try {
+                $result = $this->installExtension($workspace, $extension->artifact_path ?: $extension->package_identifier, $extension->checksum);
+                $row->update(['sync_status' => $result ? 'synced' : 'failed']);
+            } catch (\Throwable $error) {
+                $row->update(['sync_status' => 'failed']);
+                report($error);
+            }
+        }
+    }
 
     /**
      * Run a terminal command inside the workspace container (or local fallback).
@@ -1413,16 +1419,4 @@ SH;
         return $process->getOutput() ?: $process->getErrorOutput() ?: 'Command completed with no output.';
     }
 
-    private function devFallback(Workspace $workspace): array
-    {
-        $devPort = (int) env('VSCODE_SERVER_PORT', 8099);
-        $devUrl  = env('VSCODE_SERVER_URL', "http://127.0.0.1:{$devPort}/");
-
-        return [
-            'url'          => $devUrl,
-            'port'         => $devPort,
-            'token'        => 'dev-mode',
-            'container_id' => null,
-        ];
-    }
 }

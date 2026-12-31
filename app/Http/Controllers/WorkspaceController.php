@@ -95,8 +95,8 @@ class WorkspaceController extends Controller
             'workspaceName'      => $workspace->name,
             'roomSlug'           => 'ws-' . $workspace->id,
             'reverbConfig'       => self::reverbConfig(),
-            'vscodeUrl'          => $workspace->status === 'running' ? $workspace->proxy_url : null,
-            'needsBoot'          => $workspace->status !== 'running',
+            'vscodeUrl'          => null,
+            'needsBoot'          => true,
             'isAssignmentLocked' => $workspace->assignment ? (bool) $workspace->assignment->is_locked : false,
         ]);
     }
@@ -109,15 +109,15 @@ class WorkspaceController extends Controller
         // Extend execution time to 10 minutes to allow heavy Nix bootstrap scripts to complete
         set_time_limit(600);
 
-        $result = $this->codeServerManager->startWorkspace($workspace);
+        $result = $this->codeServerManager->bootVerified($workspace);
 
         if (!$result) {
-            return response()->json(['status' => 'error', 'message' => 'Failed to start workspace'], 500);
+            return response()->json(['status' => 'error', 'message' => 'The IDE is unavailable. Check the workspace runtime and retry.'], 503);
         }
 
         // Gamification & Analytics Hooks
         $user = \Illuminate\Support\Facades\Auth::user();
-        if ($user && $user->isStudent()) {
+        if ($result['new_session'] && $user && $user->isStudent()) {
             \App\Models\AnalyticsEvent::track('workspace_started', [], $user->id, 'workspace', $workspace->id);
             if (class_exists(\App\Services\GamificationService::class)) {
                 // Award minimal XP for activity (encourages usage without major inflation)
@@ -156,8 +156,9 @@ class WorkspaceController extends Controller
     {
         $this->authorize('manage', $workspace);
 
-        $this->codeServerManager->stopWorkspace($workspace);
-
+        if (!$this->codeServerManager->stopWorkspace($workspace)) {
+            return response()->json(['status' => 'error', 'message' => 'The lab could not be stopped.'], 503);
+        }
         return response()->json(['status' => 'stopped']);
     }
 
@@ -166,7 +167,9 @@ class WorkspaceController extends Controller
     {
         $this->authorize('manage', $workspace);
 
-        $this->codeServerManager->deleteWorkspace($workspace);
+        if (!$this->codeServerManager->deleteWorkspace($workspace)) {
+            return back()->withErrors(['workspace' => 'Storage cleanup failed. The lab is retained for retry.']);
+        }
         $workspace->delete();
 
         return redirect()->route('workspace.index')->with('success', 'Workspace and its files have been permanently deleted.');
@@ -176,11 +179,7 @@ class WorkspaceController extends Controller
     public function restart(Workspace $workspace): JsonResponse
     {
         $this->authorize('manage', $workspace);
-
-        $this->codeServerManager->stopWorkspace($workspace);
-        $this->codeServerManager->startWorkspace($workspace);
-
-        return response()->json(['status' => 'restarted']);
+        return $this->reboot($workspace);
     }
 
     /** Show the environment rebuild preloader page */
@@ -194,17 +193,7 @@ class WorkspaceController extends Controller
     public function processRebuild(Workspace $workspace): JsonResponse
     {
         $this->authorize('manage', $workspace);
-
-        // Safely stop the container. The Docker volume remains untouched.
-        $this->codeServerManager->stopWorkspace($workspace);
-
-        // Update status to indicate it is booting again
-        $workspace->update(['status' => 'starting']);
-
-        // Start the workspace synchronously
-        $this->codeServerManager->startWorkspace($workspace);
-
-        return response()->json(['status' => 'rebuilding']);
+        return $this->reboot($workspace);
     }
 
     /** Show the environment restart preloader page */
@@ -218,12 +207,23 @@ class WorkspaceController extends Controller
     public function processRestart(Workspace $workspace): JsonResponse
     {
         $this->authorize('manage', $workspace);
+        return $this->reboot($workspace);
+    }
 
-        $this->codeServerManager->stopWorkspace($workspace);
-        $workspace->update(['status' => 'starting']);
-        $this->codeServerManager->startWorkspace($workspace);
+    private function reboot(Workspace $workspace): JsonResponse
+    {
+        set_time_limit(600);
+        if (!$this->codeServerManager->bootVerified($workspace, true)) {
+            return response()->json(['status' => 'error', 'message' => 'The IDE did not become ready.'], 503);
+        }
+        return response()->json(['status' => 'running']);
+    }
 
-        return response()->json(['status' => 'restarting']);
+    public function heartbeat(Workspace $workspace): JsonResponse
+    {
+        $this->authorize('manage', $workspace);
+        $active = $workspace->isRunning() && $this->codeServerManager->heartbeat($workspace);
+        return response()->json(['active' => $active], $active ? 200 : 409);
     }
 
     /** Get workspace status */
@@ -244,6 +244,7 @@ class WorkspaceController extends Controller
             'running'               => $status['running'],
             'url'                   => $status['url'],
             'stats'                 => $stats,
+            'rebuild_requested' => (bool) $workspace->rebuild_requested_at,
             'pending_patches_count' => $pendingPatchesCount,
             'heartbeat'             => $workspace->heartbeat_at?->diffForHumans(),
         ]);

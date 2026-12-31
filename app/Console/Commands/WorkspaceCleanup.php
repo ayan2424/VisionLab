@@ -32,9 +32,9 @@ class WorkspaceCleanup extends Command
 
         $count = 0;
         foreach ($oldWorkspaces as $workspace) {
-            // Check if storage path exists and delete
-            if ($workspace->storage_path && \Illuminate\Support\Facades\Storage::exists($workspace->storage_path)) {
-                \Illuminate\Support\Facades\Storage::deleteDirectory($workspace->storage_path);
+            if (!app(\App\Services\CodeServerManager::class)->deleteWorkspace($workspace)) {
+                $this->warn("Cleanup pending for workspace {$workspace->id}");
+                continue;
             }
             $workspace->delete();
             $count++;

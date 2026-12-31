@@ -51,8 +51,10 @@ class AdminWorkspaceController extends Controller
             return back()->with('error', 'Workspace is not running.');
         }
 
-        $manager = new CodeServerManager();
-        $manager->stopWorkspace($workspace);
+        $manager = app(CodeServerManager::class);
+        if (!$manager->stopWorkspace($workspace)) {
+            return back()->withErrors(['workspace' => 'Unable to stop the running workspace.']);
+        }
 
         AuditLog::record(
             action: 'admin_force_stopped_workspace',
@@ -70,8 +72,10 @@ class AdminWorkspaceController extends Controller
         $previousStatus = $workspace->status;
 
         if ($workspace->status === 'running') {
-            $manager = new CodeServerManager();
-            $manager->stopWorkspace($workspace);
+            $manager = app(CodeServerManager::class);
+            if (!$manager->stopWorkspace($workspace)) {
+            return back()->withErrors(['workspace' => 'Unable to stop the running workspace.']);
+        }
         }
 
         $workspace->update(['status' => 'archived']);
@@ -89,8 +93,10 @@ class AdminWorkspaceController extends Controller
 
     public function destroy(Workspace $workspace)
     {
-        $manager = new CodeServerManager();
-        $manager->deleteWorkspace($workspace);
+        $manager = app(CodeServerManager::class);
+        if (!$manager->deleteWorkspace($workspace)) {
+            return back()->withErrors(['workspace' => 'Storage cleanup failed. Retry before deleting the record.']);
+        }
 
         $workspaceId = $workspace->id;
         $previousStatus = $workspace->status;

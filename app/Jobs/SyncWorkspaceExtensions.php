@@ -29,10 +29,7 @@ class SyncWorkspaceExtensions implements ShouldQueue
 
         // If the workspace is not currently running, we don't need to sync active container.
         // It will pick up the extensions on its next boot sequence.
-        if ($workspace->status !== 'running') {
-            \App\Models\WorkspaceExtension::where('workspace_id', $this->workspaceId)
-                ->where('sync_status', 'pending')
-                ->update(['sync_status' => 'synced']);
+        if (!$workspace->isRunning()) {
             return;
         }
 

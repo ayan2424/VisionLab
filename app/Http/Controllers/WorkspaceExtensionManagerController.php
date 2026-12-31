@@ -4,19 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Extension;
 use App\Models\Workspace;
-use App\Services\CodeServerManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class WorkspaceExtensionManagerController extends Controller
 {
-    private CodeServerManager $manager;
-
-    public function __construct(CodeServerManager $manager)
-    {
-        $this->manager = $manager;
-    }
-
     public function install(Request $request, Workspace $workspace, Extension $extension)
     {
         $user = Auth::user();
@@ -26,17 +18,8 @@ class WorkspaceExtensionManagerController extends Controller
             abort(403, 'Unauthorized to manage extensions for this workspace.');
         }
 
-        // Add to workspace extensions policy
-        $workspace->extensions()->firstOrCreate(['extension_id' => $extension->id]);
-
-        // If workspace is running, try to install it natively
-        if ($workspace->isRunning()) {
-            // Note: In a real implementation, this would trigger `docker exec` via CodeServerManager.
-            // We simulate it here as requested.
-            // $this->manager->installExtension($workspace, $extension->package_identifier);
-        }
-
-        return back()->with('success', "Extension {$extension->name} queued for installation.");
+        abort_unless($extension->is_active, 422);
+        return $this->sync($workspace, $extension, true);
     }
 
     public function uninstall(Request $request, Workspace $workspace, Extension $extension)
@@ -47,13 +30,22 @@ class WorkspaceExtensionManagerController extends Controller
             abort(403, 'Unauthorized to manage extensions for this workspace.');
         }
 
-        $workspace->extensions()->where('extension_id', $extension->id)->delete();
+        return $this->sync($workspace, $extension, false);
+    }
 
-        // If workspace is running, try to uninstall it natively
-        if ($workspace->isRunning()) {
-            // $this->manager->uninstallExtension($workspace, $extension->package_identifier);
+    private function sync(Workspace $workspace, Extension $extension, bool $enabled)
+    {
+        $workspace->extensions()->updateOrCreate(['extension_id' => $extension->id], [
+            'is_enabled' => $enabled, 'sync_status' => 'pending', 'policy_source' => 'workspace',
+        ]);
+        if (!$workspace->isRunning()) {
+            return back()->with('success', 'Extension policy saved for the next launch.');
         }
-
-        return back()->with('success', "Extension {$extension->name} queued for removal.");
+        \App\Jobs\SyncWorkspaceExtensions::dispatch($workspace->id);
+        $status = $workspace->extensions()->where('extension_id', $extension->id)->value('sync_status');
+        if ($status === 'failed') {
+            return back()->withErrors(['extension' => 'The editor could not apply this change.']);
+        }
+        return back()->with('success', $status === 'synced' ? 'Extension policy applied.' : 'Extension sync queued.');
     }
 }

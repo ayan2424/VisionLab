@@ -68,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/workspace/{workspace}/stop', [\App\Http\Controllers\WorkspaceController::class, 'stop'])->name('workspace.stop');
 
     Route::delete('/workspace/{workspace}', [\App\Http\Controllers\WorkspaceController::class, 'destroy'])->name('workspace.destroy');
+    Route::post('/workspace/{workspace}/heartbeat', [\App\Http\Controllers\WorkspaceController::class, 'heartbeat'])->name('workspace.heartbeat');
     Route::get('/workspace/{workspace}/status', [\App\Http\Controllers\WorkspaceController::class, 'status'])->name('workspace.status');
     Route::get('/workspace/{workspace}/ping', [\App\Http\Controllers\WorkspaceController::class, 'ping'])->name('workspace.ping');
 
