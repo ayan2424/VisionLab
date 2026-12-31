@@ -12,6 +12,9 @@ Schedule::command('submissions:check-late')->hourly();
 Schedule::command('assignments:due-reminders')->everySixHours();
 Schedule::command('workspaces:stale-heartbeat')->everyFiveMinutes();
 Schedule::command('workspaces:cleanup')->daily();
+Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('dashboard_observations')
+    ->where('day', '<', today()->subDays(13)->toDateString())->delete())->daily();
+
 Schedule::command('daily:update-streaks')->dailyAt('00:00');
 
 // Scheduled Push Notifications Reminder

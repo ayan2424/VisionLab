@@ -47,6 +47,15 @@ class AssessmentIntegrityTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_search_uses_the_bound_workspace_and_skips_hidden_or_linked_files(): void
+    {
+        file_put_contents($this->dir.'/src/code.py', "first\nSecond line\n");
+        file_put_contents($this->dir.'/.env', 'second secret');
+        symlink($this->dir.'/.env', $this->dir.'/link');
+        $this->assertSame([['file' => 'src/code.py', 'line' => 2, 'content' => 'Second line']],
+            app(AiSandbox::class)->searchCodebase($this->workspace, 'second'));
+    }
+
     public function test_route_only_submission_freezes_the_correct_files_and_has_one_receipt(): void
     {
         file_put_contents($this->dir.'/src/code.py', "print(42)\n");

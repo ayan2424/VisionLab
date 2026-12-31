@@ -1,3 +1,4 @@
+import { MetricHistory } from '@/components/MetricHistory';
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -338,13 +339,14 @@ export default function AdminDashboard({
                                                 </div>
 
                                                 <div className="mt-4 flex items-end justify-between gap-3">
-                                                    <div>
+                                                    <div className="min-w-0">
                                                         <p className="font-display text-3xl font-semibold tracking-tight text-vl-ink tabular-nums">
                                                             {kpi.value.toLocaleString()}
                                                         </p>
                                                         <p className="mt-1 text-[11px] text-vl-ink-muted">{kpi.sub}</p>
                                                     </div>
 
+                                                    <MetricHistory metric={kpi.id} label={kpi.label} />
                                                     <Link
                                                         href={kpi.href}
                                                         aria-label={`Open ${kpi.label.toLowerCase()} details`}

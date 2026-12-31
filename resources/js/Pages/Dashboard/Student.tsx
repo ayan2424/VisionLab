@@ -1,3 +1,4 @@
+import { MetricHistory } from '@/components/MetricHistory';
 import React, { useMemo } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { motion } from 'motion/react';
@@ -237,6 +238,7 @@ export default function StudentDashboard({
                                         <p className="font-display text-3xl font-semibold tracking-tight text-vl-ink tabular-nums">
                                             {stat.value}
                                         </p>
+                                        <MetricHistory metric={stat.id} label={stat.label} />
                                         <Link
                                             href={stat.href}
                                             aria-label={`Open ${stat.label.toLowerCase()} details`}

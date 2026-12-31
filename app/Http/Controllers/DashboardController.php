@@ -96,6 +96,10 @@ class DashboardController extends Controller
             'streak', 'badges', 'activeWorkspaces', 'activeWorkspaceCount', 'courseCount', 'gradedCount'
         );
 
+        $data['metricHistory'] = \App\Support\DashboardHistory::observe($user, [
+            'containers' => $activeWorkspaceCount, 'pending' => $pendingSubmissions,
+            'streak' => $streak, 'notices' => $unreadAnnouncementCount,
+        ]);
         return Inertia::render('Dashboard/Student', $data);
     }
 
@@ -152,6 +156,10 @@ class DashboardController extends Controller
             'lateSubmissions', 'activeWorkspaceCount', 'gradedCount', 'avgGrade', 'pendingPatches'
         );
 
+        $data['metricHistory'] = \App\Support\DashboardHistory::observe($user, [
+            'grading' => $pendingGrading, 'students' => $totalStudents,
+            'containers' => $activeWorkspaceCount, 'patches' => $pendingPatches,
+        ]);
         return Inertia::render('Dashboard/Instructor', $data);
     }
 }

@@ -11,6 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check portal inputs for newly tracked runtime data
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: git diff --no-renames --diff-filter=AM --name-only -z "$BEFORE" "$GITHUB_SHA" | python3 scripts/check-tracked-inputs.py
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2

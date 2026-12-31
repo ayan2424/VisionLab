@@ -44,6 +44,24 @@ class DashboardFiguresTest extends TestCase
                 ->where('activeWorkspaceCount', 4)->has('activeWorkspaces', 3));
     }
 
+    public function test_trends_keep_actual_visit_days_and_are_private_to_the_user(): void
+    {
+        $student = User::factory()->student()->create();
+        $this->actingAs($student)->get('/dashboard')->assertInertia(fn (Assert $p) => $p
+            ->has('metricHistory', 1)->where('metricHistory.0.values.containers', 0));
+        $workspace = Workspace::factory()->running()->create(['student_id' => $student->id]);
+        $this->get('/dashboard')->assertInertia(fn (Assert $p) => $p
+            ->has('metricHistory', 1)->where('metricHistory.0.values.containers', 1));
+        $workspace->update(['status' => 'stopped']);
+        $this->travel(3)->days();
+        $this->get('/dashboard')->assertInertia(fn (Assert $p) => $p
+            ->has('metricHistory', 2)->where('metricHistory.1.values.containers', 0));
+        $this->actingAs(User::factory()->student()->create())->get('/dashboard')
+            ->assertInertia(fn (Assert $p) => $p->has('metricHistory', 1));
+        $this->travel(15)->days();
+        $this->actingAs($student)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->has('metricHistory', 1));
+    }
+
     public function test_month_end_chart_does_not_skip_short_months(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 31));

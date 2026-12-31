@@ -1,3 +1,4 @@
+import { MetricHistory } from '@/components/MetricHistory';
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -244,6 +245,7 @@ export default function InstructorDashboard({
                                                     <p className="font-display text-3xl font-semibold tracking-tight text-vl-ink tabular-nums">
                                                         {stat.value}
                                                     </p>
+                                                    <MetricHistory metric={stat.id} label={stat.label} />
                                                     <Link
                                                         href={stat.href}
                                                         aria-label={`${stat.id === 'grading' ? 'Open grading queue' : 'View courses'}`}

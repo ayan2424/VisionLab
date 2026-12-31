@@ -776,30 +776,29 @@ JS;
             return [];
         }
 
-        $process = $this->executeDockerFileCommand($workspace, [
-            'sh', '-c', 'cd -- "$1" 2>/dev/null && find . -mindepth 1 -printf "%P|%y\n"', '--', $path,
-        ]);
+        // Both GNU find in running IDEs and BusyBox in stopped-volume readers support -exec.
+        // NUL-delimited records preserve names containing spaces, pipes and newlines.
+        $listing = <<<'SH'
+cd "$1" || exit 1
+find . -mindepth 1 -exec sh -c '
+    for item do
+        if [ -L "$item" ]; then kind=l
+        elif [ -d "$item" ]; then kind=d
+        elif [ -f "$item" ]; then kind=f
+        else kind=l
+        fi
+        printf "%s%s\000" "$kind" "${item#./}"
+    done
+' list-files {} +
+SH;
+        $process = $this->executeDockerFileCommand($workspace, ['sh', '-c', $listing, 'list', $path]);
+        if (!$process->isSuccessful()) return [];
 
-        if (!$process->isSuccessful()) {
-            return [];
-        }
-
-        $output = trim($process->getOutput());
-        if ($output === '') {
-            return [];
-        }
-
-        $lines = explode("\n", $output);
         $tree = [];
-
-        foreach ($lines as $line) {
-            $parts = explode('|', $line);
-            if (count($parts) !== 2) {
-                continue;
-            }
-
-            $filePath = $parts[0];
-            $type = match ($parts[1]) { 'd' => 'directory', 'f' => 'file', default => 'link' };
+        foreach (explode("\0", $process->getOutput()) as $record) {
+            if ($record === '') continue;
+            $filePath = substr($record, 1);
+            $type = match ($record[0]) { 'd' => 'directory', 'f' => 'file', default => 'link' };
 
             // Skip hidden files except .visioncode_memory.md
             $basename = basename($filePath);

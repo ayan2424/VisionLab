@@ -86,7 +86,13 @@ class AdminController extends Controller
             'counts' => $aiCounts,
         ];
 
+        $metricHistory = \App\Support\DashboardHistory::observe(request()->user(), [
+            'users' => $stats['total_users'], 'containers' => $stats['active_workspaces'],
+            'patches' => $stats['ai_patches_pending'], 'courses' => $stats['active_courses'],
+        ]);
+
         return Inertia::render('Admin/Dashboard', compact(
+            'metricHistory',
             'stats',
             'recentUsers',
             'recentAiActions',

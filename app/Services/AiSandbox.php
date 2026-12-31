@@ -35,91 +35,25 @@ class AiSandbox
         return $this->manager->listFiles($workspace, $relativePath);
     }
 
-    /**
-     * Search the codebase securely using grep, with a native PHP fallback.
-     */
+    /** Search the same authorized project files the agent can read, including Docker volumes. */
     public function searchCodebase(Workspace $workspace, string $query): array
     {
-        $basePath = storage_path('workspaces' . DIRECTORY_SEPARATOR . 'ws-' . $workspace->id);
-        
-        if (!is_dir($basePath)) {
-            return [];
-        }
-
-        // 1. Try using command-line grep
-        try {
-            // -r = recursive, -n = line numbers, -i = ignore case, -I = ignore binaries
-            $process = new Process(['grep', '-rniI', $query, $basePath]);
-            $process->setTimeout(10);
-            $process->run();
-
-            if ($process->isSuccessful()) {
-                $output = $process->getOutput();
-                $lines = explode("\n", trim($output));
-                $results = [];
-
-                foreach ($lines as $line) {
-                    if (empty($line)) continue;
-                    
-                    // Format: /path/to/file:line:content
-                    $parts = explode(':', $line, 3);
-                    if (count($parts) >= 3) {
-                        $filePath = str_replace($basePath . DIRECTORY_SEPARATOR, '', $parts[0]);
-                        $results[] = [
-                            'file'    => str_replace('\\', '/', $filePath),
-                            'line'    => $parts[1],
-                            'content' => $parts[2],
-                        ];
-                    }
-                }
-                return $results;
-            }
-        } catch (\Throwable $e) {
-            Log::info("Command-line grep failed or is not available, falling back to native search.");
-        }
-
-        // 2. Native PHP Search Fallback (Windows Dev Compatibility)
+        if (trim($query) === '' || !$workspace->permitsAi()) return [];
         $results = [];
-        try {
-            $directory = new \RecursiveDirectoryIterator($basePath);
-            $iterator = new \RecursiveIteratorIterator($directory);
-            foreach ($iterator as $file) {
-                if ($file->isFile()) {
-                    $filePath = $file->getPathname();
-                    $relPath = str_replace($basePath . DIRECTORY_SEPARATOR, '', $filePath);
-                    $normalized = strtolower(str_replace('\\', '/', $relPath));
-                    
-                    // Skip non-project folders
-                    $blocked = ['vendor/', 'storage/', 'bootstrap/', 'node_modules/', '.git/'];
-                    $isBlocked = false;
-                    foreach ($blocked as $pattern) {
-                        if (str_contains($normalized, $pattern)) {
-                            $isBlocked = true;
-                            break;
-                        }
-                    }
-                    if ($isBlocked) continue;
-
-                    $content = file_get_contents($filePath);
-                    if ($content !== false && str_contains(strtolower($content), strtolower($query))) {
-                        $lines = explode("\n", $content);
-                        foreach ($lines as $index => $lineContent) {
-                            if (str_contains(strtolower($lineContent), strtolower($query))) {
-                                $results[] = [
-                                    'file'    => str_replace('\\', '/', $relPath),
-                                    'line'    => $index + 1,
-                                    'content' => trim($lineContent),
-                                ];
-                            }
-                        }
-                    }
-                }
+        foreach ($this->manager->listFiles($workspace) as $entry) {
+            $path = $entry['path'];
+            if ($entry['type'] !== 'file' || preg_match('~(^|/)(\.|node_modules/|vendor/|__pycache__/|venv/|dist/|build/)~i', $path)
+                || $this->manager->sanitizeWorkspaceRelativePath($path) !== $path) continue;
+            $content = $this->manager->readFile($workspace, $path);
+            if ($content === null || str_contains($content, "\0") || !mb_check_encoding($content, 'UTF-8')) continue;
+            foreach (explode("\n", $content) as $index => $line) {
+                $position = mb_stripos($line, $query);
+                if ($position === false) continue;
+                $results[] = ['file' => $path, 'line' => $index + 1, 'content' => mb_substr($line, max(0, $position - 120), 500)];
+                if (count($results) >= 50) return $results;
             }
-        } catch (\Throwable $e) {
-            Log::error("Native search fallback failed: " . $e->getMessage());
         }
-
-        return array_slice($results, 0, 50); // Cap results at 50 matching lines
+        return $results;
     }
 
     /**
