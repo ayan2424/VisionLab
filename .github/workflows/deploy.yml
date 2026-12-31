@@ -1,77 +1,33 @@
-name: Deploy VisionLab Enterprise
-
+name: Validate a manual release
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: Published backend image with sha256 digest
+        required: true
+      web:
+        description: Published nginx image with sha256 digest
+        required: true
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+permissions:
+  contents: read
+  packages: read
 
 jobs:
-  test:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: docker/login-action@v3
         with:
-          php-version: '8.3'
-          extensions: mbstring, dom, fileinfo, mysql
-      - name: Install Dependencies
-        run: composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
-      - name: Copy .env
-        run: php -r "file_exists('.env') || copy('.env.example', '.env');"
-      - name: Generate key
-        run: php artisan key:generate
-      - name: Create database
-        run: |
-          mkdir -p database
-          touch database/database.sqlite
-      - name: Execute tests
-        env:
-          DB_CONNECTION: sqlite
-          DB_DATABASE: database/database.sqlite
-        run: php artisan test --testsuite=Feature
-
-  build-and-push-image:
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Log in to the Container registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: docker/app/Dockerfile
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-
-  deploy:
-    needs: build-and-push-image
-    runs-on: ubuntu-latest
-    steps:
-      - name: Execute deployment on server
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
-            cd /www/wwwroot/visionlab
-            git pull origin main
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d
-            docker compose -f docker-compose.prod.yml exec -T visionlab-app php artisan migrate --force
-            docker compose -f docker-compose.prod.yml exec -T visionlab-app php artisan optimize:clear
-            docker compose -f docker-compose.prod.yml exec -T visionlab-app php artisan optimize
+      - name: Check release without contacting the deployment host
+        env:
+          VISIONLAB_IMAGE: ${{ inputs.backend }}
+          VISIONLAB_WEB_IMAGE: ${{ inputs.web }}
+          APP_KEY: preflight
+          MYSQL_ROOT_PASSWORD: preflight
+          DB_PASSWORD: preflight
+        run: bash scripts/check-release.sh

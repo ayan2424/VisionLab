@@ -1,6 +1,7 @@
-name: Production Deployment
+name: Portal verification and manual release
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -14,7 +15,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick
           coverage: none
 
@@ -22,7 +23,7 @@ jobs:
         run: php -r "file_exists('.env') || copy('.env.example', '.env');"
 
       - name: Install Dependencies
-        run: composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
+        run: composer install -q --no-ansi --no-interaction --no-progress --prefer-dist
 
       - name: Generate key
         run: php artisan key:generate
@@ -30,16 +31,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install NPM Dependencies
         run: npm ci
 
       - name: Build Assets
-        run: npm run build
+        run: npm run typecheck && npm run build
 
       - name: Directory Permissions
-        run: chmod -R 777 storage bootstrap/cache
+        run: chmod -R u+rwX storage bootstrap/cache
 
       - name: Create Database
         run: |
@@ -49,46 +50,47 @@ jobs:
       - name: Execute tests
         env:
           DB_CONNECTION: sqlite
-          DB_DATABASE: database/database.sqlite
-        run: php artisan test
+          DB_DATABASE: ':memory:'
+        run: php vendor/bin/phpunit
 
-  build_and_deploy:
+  publish:
     needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push backend image
-        uses: docker/build-push-action@v5
+      - name: Set registry path
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v6
+        id: backend
         with:
           context: .
           target: backend
           push: true
-          tags: ghcr.io/${{ github.repository }}/visionlab-app:latest
-
-      # Example deploy step via SSH (To be configured with secrets)
-      # - name: Deploy to Production
-      #   uses: appleboy/ssh-action@v1.0.3
-      #   with:
-      #     host: ${{ secrets.PROD_HOST }}
-      #     username: ${{ secrets.PROD_USERNAME }}
-      #     key: ${{ secrets.PROD_SSH_KEY }}
-      #     script: |
-      #       cd /opt/visionlab
-      #       docker compose pull
-      #       docker compose up -d
-      #       docker compose exec -T app php artisan migrate --force
-      #       docker compose exec -T app php artisan config:cache
-      #       docker compose exec -T app php artisan route:cache
-      #       docker compose exec -T app php artisan view:cache
+          tags: ${{ env.IMAGE }}/backend:${{ github.sha }}
+          provenance: true
+      - uses: docker/build-push-action@v6
+        id: web
+        with:
+          context: .
+          target: web
+          push: true
+          tags: ${{ env.IMAGE }}/web:${{ github.sha }}
+          provenance: true
+      - name: Record immutable image references
+        run: |
+          echo "VISIONLAB_IMAGE=$IMAGE/backend@${{ steps.backend.outputs.digest }}" >> release.env
+          echo "VISIONLAB_WEB_IMAGE=$IMAGE/web@${{ steps.web.outputs.digest }}" >> release.env
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: release.env
