@@ -78,6 +78,11 @@ class Workspace extends Model
         return $this->belongsTo(Course::class);
     }
 
+    public function permitsAi(): bool
+    {
+        return !$this->assignment_id || $this->assignment?->permitsAi() === true;
+    }
+
     public function assignment(): BelongsTo
     {
         return $this->belongsTo(Assignment::class);

@@ -3,11 +3,7 @@
 namespace App\Services;
 
 use App\Models\AiActionsLog;
-use App\Models\AiChatSession;
-use App\Models\AiMessage;
-use App\Models\AiPendingPatch;
 use App\Models\Workspace;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use GuzzleHttp\Client;
 
@@ -36,59 +32,26 @@ class AiService
     {
         $apiKey = config('visionlab.ai.api_key') ?: env('ANTHROPIC_API_KEY');
 
-        // Log the AI action
-        $this->logAction($workspace, $userId, 'chat_completion', [
-            'mode'          => $mode,
-            'message_count' => count($messages),
-        ]);
-
-        // Check daily rate limit
-        $todayCount = AiActionsLog::where('user_id', $userId)
-            ->whereDate('created_at', today())
-            ->count();
-
-        if ($todayCount >= config('visionlab.ai.daily_limit', 100)) {
-            yield "data: " . json_encode(['choices' => [['delta' => ['content' => "⚠️ Daily AI usage limit reached. Please try again tomorrow."]]]]) . "\n\n";
+        if (!$workspace->permitsAi() || !$apiKey) {
+            $message = $workspace->permitsAi() ? 'AI provider is not configured.' : 'AI is disabled for this assignment.';
+            yield 'data: '.json_encode(['error' => ['message' => $message]])."\n\n";
             yield "data: [DONE]\n\n";
             return;
         }
-
-        // Exam Mode & AI allowed checks
-        if ($workspace->assignment) {
-            $assignment = $workspace->assignment;
-            if ($assignment->mode === 'exam' || !$assignment->allow_ai) {
-                yield "data: " . json_encode(['choices' => [['delta' => ['content' => "⚠️ AI assistance is disabled for this exam or assignment."]]]]) . "\n\n";
-                yield "data: [DONE]\n\n";
-                return;
+        $accepted = \Illuminate\Support\Facades\DB::transaction(function () use ($workspace, $userId, $mode, $messages) {
+            \App\Models\User::lockForUpdate()->findOrFail($userId);
+            $count = AiActionsLog::where('user_id', $userId)->where('action_type', 'chat_completion')
+                ->whereDate('created_at', today())->count();
+            if ($count >= config('visionlab.ai.daily_limit', 100)) {
+                return false;
             }
-        }
-
-        if (empty($apiKey)) {
-            // Demo mode — simulate response for development
-            yield "data: " . json_encode(['choices' => [['delta' => ['content' => "I'm in demo mode! I've analyzed your workspace. I'll propose a patch now."]]]]) . "\n\n";
-            yield "data: " . json_encode(['choices' => [['delta' => ['content' => "\n\n*[Using tool: propose_patch...]*\n"]]]]) . "\n\n";
-
-            // Emit demo patch via pending patches table
-            $patch = AiPendingPatch::create([
-                'workspace_id'     => $workspace->id,
-                'session_id'       => null,
-                'file_path'        => 'demo.php',
-                'diff'             => "+ echo 'Hello from VisionLab AI!';\n- echo 'old code';",
-                'original_content' => "echo 'old code';",
-                'patched_content'  => "echo 'Hello from VisionLab AI!';",
-                'status'           => 'pending',
-                'created_by'       => $userId ?? auth()->id() ?? 1,
+            $this->logAction($workspace, $userId, 'chat_completion', [
+                'mode' => $mode, 'message_count' => count($messages),
             ]);
-
-            event(new \App\Events\PatchProposed('ws-' . $workspace->id, [
-                'patch_id'         => $patch->id,
-                'file_path'        => $patch->file_path,
-                'diff'             => $patch->diff,
-                'original_content' => $patch->original_content,
-                'patched_content'  => $patch->patched_content,
-            ]));
-
-            yield "data: [DONE]\n\n";
+            return true;
+        });
+        if (!$accepted) {
+            yield "data: {\"error\":{\"message\":\"Daily AI limit reached.\"}}\n\ndata: [DONE]\n\n";
             return;
         }
 
@@ -108,7 +71,8 @@ class AiService
         }
 
         // Define tools the AI can use
-        $tools = $this->getToolDefinitions();
+        $tools = array_values(array_filter($this->getToolDefinitions(),
+            fn ($tool) => $mode === 'AGENT' || $tool['name'] !== 'propose_patch'));
         $model = $requestedModel;
         $maxTokens = config('visionlab.ai.max_tokens', 4096);
 
@@ -204,11 +168,11 @@ class AiService
                                     $items = $this->sandbox->searchCodebase($workspace, $query);
                                     $toolOutput = json_encode($items, JSON_PRETTY_PRINT);
                                     break;
-                                case 'run_terminal':
-                                    $command = $input['command'] ?? '';
-                                    $toolOutput = app(CodeServerManager::class)->runTerminalCommand($workspace, $command);
-                                    break;
                                 case 'propose_patch':
+                                    if ($mode !== 'AGENT' || !$workspace->fresh()->permitsAi()) {
+                                        $toolOutput = 'This session cannot propose edits.';
+                                        break;
+                                    }
                                     $filePath = $input['file_path'] ?? '';
                                     $search = $input['search_block'] ?? '';
                                     $replace = $input['replace_block'] ?? '';
@@ -382,17 +346,6 @@ class AiService
                     'required' => ['file_path', 'search_block', 'replace_block'],
                 ],
             ],
-            [
-                'name'         => 'run_terminal',
-                'description'  => 'Execute a terminal command in the workspace sandbox. Output is returned.',
-                'input_schema' => [
-                    'type'       => 'object',
-                    'properties' => [
-                        'command' => ['type' => 'string', 'description' => 'The shell command to execute'],
-                    ],
-                    'required' => ['command'],
-                ],
-            ],
         ];
     }
 
@@ -401,7 +354,7 @@ class AiService
         $base = "You are VisionLab, an elite coding assistant built into the IDE. You are part of the Aptech Vision 2026 platform.";
 
         return match ($mode) {
-            'AGENT' => $base . " You are an autonomous coding agent. You can read, write, and apply patches using tools. All writes must be confirmed by the user via a patch preview (use propose_patch). Never write directly to files.",
+            'AGENT' => $base . " You are an autonomous coding agent. You can inspect files and propose patches for human review. Only a reviewer can apply changes. All writes must be confirmed by the user via a patch preview (use propose_patch). Never write directly to files.",
             'PLAN'  => $base . " You are a strategic coding planner. Analyze, outline steps, mention files, but do not write code modifications. At the very end of your plan, output: \n\n[🚀 Start Implementation](command:visioncode.startImplementation)",
             default => $base . " You are a helpful coding assistant. You can read and search the codebase but never modify files.",
         };
@@ -411,6 +364,7 @@ class AiService
     {
         AiActionsLog::create([
             'user_id'       => $userId,
+            'workspace_id' => $workspace->id,
             'workspace_ref' => 'ws-' . $workspace->id,
             'action_type'   => substr($action, 0, 50),
             'diff_summary'  => json_encode($context),

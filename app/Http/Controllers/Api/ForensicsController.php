@@ -8,6 +8,7 @@ use App\Models\SubmissionForensic;
 use App\Models\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ForensicsController extends Controller
 {
@@ -24,83 +25,53 @@ class ForensicsController extends Controller
             : Workspace::where('slug', $slug)->firstOrFail();
 
         $this->authorize('access', $workspace);
+        abort_unless($workspace->student_id === $request->user()->id, 403);
 
         $validated = $request->validate([
-            'humanKeystrokeDelta' => 'required|integer|min:0',
-            'aiInjectedCharDelta' => 'required|integer|min:0',
-            'pastedCharDelta'     => 'sometimes|integer|min:0',
-            'pasteEventDelta'     => 'sometimes|integer|min:0',
-            'focusLossDelta'      => 'sometimes|integer|min:0',
-            'idleSecondsDelta'    => 'sometimes|integer|min:0',
+            'submission_id' => 'sometimes|integer|min:1',
+            'humanKeystrokeDelta' => 'required|integer|min:0|max:1000000',
+            'aiInjectedCharDelta' => 'required|integer|min:0|max:1000000',
+            'pastedCharDelta'     => 'sometimes|integer|min:0|max:1000000',
+            'pasteEventDelta'     => 'sometimes|integer|min:0|max:1000000',
+            'focusLossDelta'      => 'sometimes|integer|min:0|max:1000000',
+            'idleSecondsDelta'    => 'sometimes|integer|min:0|max:1000000',
         ]);
 
-        if (!$workspace->course_id) {
-            return response()->json(['status' => 'ignored', 'reason' => 'No course linked to workspace']);
+        if (!$workspace->course_id || !$workspace->assignment_id) {
+            return response()->json(['status' => 'ignored', 'reason' => 'No linked assignment']);
         }
 
-        $submission = Submission::where('student_id', $workspace->student_id)
-            ->whereHas('assignment', function ($q) use ($workspace) {
-                $q->where('course_id', $workspace->course_id);
-            })
-            ->whereIn('status', ['not_started', 'in_progress'])
-            ->latest()
-            ->first();
+        return DB::transaction(function () use ($workspace, $validated) {
+            $submission = Submission::where('student_id', $workspace->student_id)
+                ->where('assignment_id', $workspace->assignment_id)
+                ->whereHas('assignment', fn ($q) => $q->where('course_id', $workspace->course_id))
+                ->where('status', 'in_progress')->whereNull('submitted_at')
+                ->when(isset($validated['submission_id']), fn ($q) => $q->whereKey($validated['submission_id']))
+                ->lockForUpdate()->first();
 
-        if (!$submission) {
-            return response()->json(['status' => 'ignored', 'reason' => 'No active submission found']);
-        }
+            if (!$submission || ($submission->workspace_id && $submission->workspace_id !== $workspace->id)) {
+                return response()->json(['status' => 'ignored', 'reason' => 'No matching active attempt']);
+            }
 
-        // Find or create the forensic record using actual submission_forensics columns
-        $forensic = SubmissionForensic::firstOrCreate(
-            ['submission_id' => $submission->id],
-            [
-                'workspace_id'       => $workspace->id,
-                'human_keystrokes'   => 0,
-                'ai_patches_applied' => 0,
-                'pasted_count'       => 0,
-                'imported_count'     => 0,
-                'human_pct'          => 100.00,
-                'ai_pct'             => 0.00,
-                'confidence'         => 'high',
-                'keystroke_count'    => 0,
-                'paste_event_count'  => 0,
-                'paste_char_total'   => 0,
-                'focus_loss_count'   => 0,
-                'total_idle_seconds' => 0,
-            ]
-        );
+            $record = SubmissionForensic::firstOrNew(['submission_id' => $submission->id]);
+            abort_if($record->workspace_id && $record->workspace_id !== $workspace->id, 409);
+            $record->workspace_id = $workspace->id;
+            $record->human_keystrokes += $validated['humanKeystrokeDelta'];
+            $record->keystroke_count += $validated['humanKeystrokeDelta'];
+            $record->ai_characters += $validated['aiInjectedCharDelta'];
+            $record->pasted_count += $validated['pastedCharDelta'] ?? 0;
+            $record->paste_char_total += $validated['pastedCharDelta'] ?? 0;
+            $record->paste_event_count += $validated['pasteEventDelta'] ?? 0;
+            $record->focus_loss_count += $validated['focusLossDelta'] ?? 0;
+            $record->total_idle_seconds += $validated['idleSecondsDelta'] ?? 0;
+            $record->recalculate();
 
-        $forensic->workspace_id = $workspace->id;
-        $forensic->human_keystrokes += (int) $validated['humanKeystrokeDelta'];
-        $forensic->keystroke_count += (int) $validated['humanKeystrokeDelta'];
-        $forensic->ai_patches_applied += (int) $validated['aiInjectedCharDelta'];
-        $forensic->pasted_count += (int) ($validated['pastedCharDelta'] ?? 0);
-        $forensic->paste_char_total += (int) ($validated['pastedCharDelta'] ?? 0);
-        $forensic->paste_event_count += (int) ($validated['pasteEventDelta'] ?? 0);
-        $forensic->focus_loss_count += (int) ($validated['focusLossDelta'] ?? 0);
-        $forensic->total_idle_seconds += (int) ($validated['idleSecondsDelta'] ?? 0);
-
-        $total = $forensic->human_keystrokes
-            + $forensic->ai_patches_applied
-            + $forensic->pasted_count
-            + $forensic->imported_count;
-
-        if ($total > 0) {
-            $forensic->human_pct = round(($forensic->human_keystrokes / $total) * 100, 2);
-            $forensic->ai_pct = round((($forensic->ai_patches_applied + $forensic->pasted_count) / $total) * 100, 2);
-            $forensic->confidence = $total >= 50 ? 'high' : ($total >= 10 ? 'medium' : 'low');
-        }
-
-        $forensic->last_synced_at = now();
-        $forensic->save();
-
-        return response()->json([
-            'status' => 'synced',
-            'forensics' => [
-                'human_pct' => (float) $forensic->human_pct,
-                'ai_pct'    => (float) $forensic->ai_pct,
-                'confidence' => $forensic->confidence,
-            ],
-        ]);
+            return response()->json(['status' => 'synced', 'forensics' => [
+                'human_keystrokes' => $record->human_keystrokes,
+                'ai_characters' => $record->ai_characters,
+                'unknown_paste_characters' => $record->paste_char_total,
+                'confidence' => 'unclassified',
+            ]]);
+        });
     }
 }

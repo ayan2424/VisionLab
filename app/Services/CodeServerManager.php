@@ -712,7 +712,7 @@ JS;
                 $tree[] = [
                     'name' => $basename,
                     'path' => $rel,
-                    'type' => $item->isDir() ? 'directory' : 'file',
+                    'type' => $item->isLink() ? 'link' : ($item->isDir() ? 'directory' : 'file'),
                 ];
             }
 
@@ -747,7 +747,7 @@ JS;
             }
 
             $filePath = $parts[0];
-            $type = $parts[1] === 'd' ? 'directory' : 'file';
+            $type = match ($parts[1]) { 'd' => 'directory', 'f' => 'file', default => 'link' };
 
             // Skip hidden files except .visioncode_memory.md
             $basename = basename($filePath);
@@ -799,8 +799,77 @@ JS;
     }
 
     /**
-     * Write content to a file in the workspace.
+     * Commit the exact reviewed revision, preserving the mode of existing files.
      */
+    public function replaceReviewedFile(Workspace $workspace, string $path, ?string $expected, string $replacement): bool
+    {
+        if ($this->sanitizeWorkspaceRelativePath($path) !== $path) {
+            return false;
+        }
+        $base = $this->resolveLocalFallbackBase($workspace);
+        if ($base !== null) {
+            $file = $this->resolveLocalFallbackTarget($base, $path);
+            if (!$file || !is_dir(dirname($file)) && !mkdir(dirname($file), 0755, true)) {
+                return false;
+            }
+            $temp = tempnam(dirname($file), '.vl-review-');
+            if (!$temp) {
+                return false;
+            }
+            try {
+                if (file_put_contents($temp, $replacement) !== strlen($replacement)) {
+                    return false;
+                }
+                if ($expected === null) {
+                    return !file_exists($file) && link($temp, $file);
+                }
+                $current = is_file($file) ? fopen($file, 'rb') : false;
+                if (!$current) {
+                    return false;
+                }
+                try {
+                    if (!flock($current, LOCK_EX) || stream_get_contents($current) !== $expected) {
+                        return false;
+                    }
+                    clearstatcache(true, $file);
+                    return fileinode($file) === fstat($current)['ino']
+                        && chmod($temp, fileperms($file) & 0777) && rename($temp, $file);
+                } finally {
+                    fclose($current);
+                }
+            } finally {
+                if (is_file($temp)) {
+                    unlink($temp);
+                }
+            }
+        }
+
+        $file = $this->buildWorkspaceContainerPath($workspace, $path);
+        if (!$file) {
+            return false;
+        }
+        // Stage and recheck within one container invocation. Never overwrite a create conflict.
+        $script = <<<'SH'
+set -eu
+file=$1
+mkdir -p -- "$(dirname "$file")"
+tmp=$(mktemp "$file.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp"
+if [ "$2" = absent ]; then
+    ln -T "$tmp" "$file"
+else
+    test -f "$file" && test ! -L "$file" || exit 1
+    chmod "$(stat -c %a "$file")" "$tmp"
+    test "$(sha256sum < "$file" | cut -d' ' -f1)" = "$2" || exit 1
+    mv -f -- "$tmp" "$file"
+fi
+SH;
+        return $this->executeDockerFileCommand($workspace, [
+            'sh', '-c', $script, '--', $file, $expected === null ? 'absent' : hash('sha256', $expected),
+        ], $replacement)->isSuccessful();
+    }
+
     public function writeFile(Workspace $workspace, string $relativePath, string $content): bool
     {
         $clean = $this->sanitizeWorkspaceRelativePath($relativePath);
@@ -1229,29 +1298,14 @@ JS;
         $token = $workspace->owner?->createToken('workspace')->plainTextToken ?? '';
 
         $config = [
-            "models" => [
-                [
-                    "title" => "VisionLab Sonnet 3.5",
-                    "model" => "claude-3-5-sonnet-20241022",
-                    "provider" => "openai",
-                    "apiBase" => "http://host.docker.internal:8000/api/ai/v1",
-                    "apiKey" => $token
-                ],
-                [
-                    "title" => "VisionLab Opus 3",
-                    "model" => "claude-3-opus-20240229",
-                    "provider" => "openai",
-                    "apiBase" => "http://host.docker.internal:8000/api/ai/v1",
-                    "apiKey" => $token
-                ],
-                [
-                    "title" => "VisionLab GPT-4o",
-                    "model" => "gpt-4o",
-                    "provider" => "openai",
-                    "apiBase" => "http://host.docker.internal:8000/api/ai/v1",
-                    "apiKey" => $token
-                ]
-            ],
+            "models" => $workspace->permitsAi() ? [[
+                "title" => "VisionLab AI",
+                "model" => config('visionlab.ai.model'),
+                "provider" => "openai",
+                "apiBase" => url('/api/ai/v1'),
+                "requestOptions" => ["headers" => ["X-Workspace-Id" => (string) $workspace->id]],
+                "apiKey" => $token,
+            ]] : [],
             "customCommands" => [
                 [
                     "name" => "agent",

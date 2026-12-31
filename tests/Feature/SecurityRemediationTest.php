@@ -223,6 +223,7 @@ class SecurityRemediationTest extends TestCase
         $workspace = Workspace::factory()->create([
             'student_id' => $student->id,
             'course_id'  => $course->id,
+            'assignment_id' => $assignment->id,
         ]);
 
         $response = $this->actingAs($student)
@@ -233,14 +234,15 @@ class SecurityRemediationTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('status', 'synced')
-            ->assertJsonPath('forensics.human_pct', 80)
-            ->assertJsonPath('forensics.ai_pct', 20);
+            ->assertJsonPath('forensics.human_keystrokes', 80)
+            ->assertJsonPath('forensics.ai_characters', 20);
 
         $this->assertDatabaseHas('submission_forensics', [
             'submission_id'      => $submission->id,
             'workspace_id'       => $workspace->id,
             'human_keystrokes'   => 80,
-            'ai_patches_applied' => 20,
+            'ai_characters' => 20,
+            'ai_patches_applied' => 0,
         ]);
     }
 

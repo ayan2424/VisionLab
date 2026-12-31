@@ -54,7 +54,7 @@ class AiController extends Controller
         if ($workspaceHeader !== null && trim($workspaceHeader) !== '') {
             $workspace = $this->resolveWorkspace($workspaceHeader);
         } else {
-            $workspace = Workspace::where('student_id', Auth::id())->first();
+            return response()->json(['error' => 'Specify a workspace.'], 422);
         }
 
         if (!$workspace) {
@@ -63,10 +63,16 @@ class AiController extends Controller
 
         $this->authorize('access', $workspace);
 
+        abort_unless($workspace->permitsAi(), 403);
+        if (!config('visionlab.ai.api_key') && !env('ANTHROPIC_API_KEY')) {
+            return response()->json(['error' => ['message' => 'AI provider is not configured.']], 503);
+        }
+
         $messages = $request->input('messages', []);
         $stream = $request->input('stream', true);
         $mode = $request->header('X-Ai-Mode', 'AGENT'); // CHAT, PLAN, AGENT
-        $requestedModel = $request->input('model', 'claude-3-5-sonnet-20241022');
+        $requestedModel = config('visionlab.ai.model');
+        abort_if($request->filled('model') && $request->input('model') !== $requestedModel, 422, 'Unknown provider model.');
 
         if ($stream) {
             $response = new StreamedResponse(function () use ($workspace, $messages, $mode, $requestedModel) {
@@ -133,13 +139,14 @@ class AiController extends Controller
             return response()->json(['message' => 'Patch is no longer pending.'], 400);
         }
 
+        abort_unless($workspace->permitsAi(), 403);
         $success = $this->aiSandbox->applyPatch($patch);
 
         if ($success) {
             return response()->json(['message' => 'Patch applied successfully.']);
         }
 
-        return response()->json(['message' => 'Failed to apply patch.'], 500);
+        return response()->json(['message' => 'The file or review has changed. Refresh and review again.'], 409);
     }
 
     /**
@@ -158,12 +165,13 @@ class AiController extends Controller
             return response()->json(['message' => 'Patch is no longer pending.'], 400);
         }
 
-        $patch->update([
+        $changed = AiPendingPatch::whereKey($patch->id)->where('status', 'pending')->update([
             'status' => 'rejected',
             'reviewer_id' => Auth::id(),
             'reviewed_at' => now(),
         ]);
 
+        abort_unless($changed, 409);
         return response()->json(['message' => 'Patch rejected.']);
     }
 
@@ -177,7 +185,7 @@ class AiController extends Controller
         if ($workspaceId !== null && trim((string) $workspaceId) !== '') {
             $workspace = $this->resolveWorkspace((string) $workspaceId);
         } else {
-            $workspace = Workspace::where('student_id', Auth::id())->first();
+            return response()->json(['error' => 'Specify a workspace.'], 422);
         }
 
         if (!$workspace) {
@@ -186,6 +194,7 @@ class AiController extends Controller
 
         $this->authorize('writeFiles', $workspace);
 
+        abort_unless($workspace->permitsAi(), 403);
         $this->aiService->executePlan($workspace, Auth::user());
 
         return response()->json(['message' => 'Plan execution started']);

@@ -14,7 +14,7 @@ class Assignment extends Model
     protected $fillable = [
         'course_id', 'grade_item_id', 'title', 'description', 'max_points',
         'due_date', 'time_limit_minutes', 'starter_code', 'starter_language', 'auto_workspace',
-        'mode', 'allow_ai', 'template_id',
+        'mode', 'allow_ai', 'template_id', 'is_locked',
     ];
 
     protected $casts = [
@@ -22,8 +22,28 @@ class Assignment extends Model
         'auto_workspace'     => 'boolean',
         'max_points'         => 'integer',
         'allow_ai'           => 'boolean',
+        'is_locked'          => 'boolean',
         'time_limit_minutes' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $assignment) {
+            if ($assignment->isDirty('is_locked') && !$assignment->is_locked && $assignment->getOriginal('is_locked')) {
+                $assignment->mode = 'learning';
+                $assignment->allow_ai = true;
+            } elseif ($assignment->is_locked || $assignment->mode === 'exam') {
+                $assignment->is_locked = true;
+                $assignment->mode = 'exam';
+                $assignment->allow_ai = false;
+            }
+        });
+    }
+
+    public function permitsAi(): bool
+    {
+        return !$this->is_locked && $this->mode !== 'exam' && $this->allow_ai;
+    }
 
     public function course(): BelongsTo
     {

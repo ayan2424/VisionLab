@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * SubmissionForensic — VisionGuard data for human vs AI contribution tracking.
- * Provides confidence-rated classification of code authorship.
+ * Counters are observations, not proof of authorship.
  */
 class SubmissionForensic extends Model
 {
+    protected $hidden = ['human_pct', 'ai_pct', 'confidence'];
     protected $fillable = [
         'submission_id', 'workspace_id', 'human_keystrokes',
         'ai_patches_applied', 'pasted_count', 'imported_count',
@@ -22,6 +23,7 @@ class SubmissionForensic extends Model
     protected function casts(): array
     {
         return [
+            'ai_characters' => 'integer',
             'human_keystrokes'  => 'integer',
             'ai_patches_applied' => 'integer',
             'pasted_count'      => 'integer',
@@ -48,22 +50,11 @@ class SubmissionForensic extends Model
         return $this->belongsTo(Workspace::class);
     }
 
-    /**
-     * Recalculate percentages from raw counters.
-     */
     public function recalculate(): void
     {
-        $total = $this->human_keystrokes + $this->ai_patches_applied
-            + $this->pasted_count + $this->imported_count;
-
-        if ($total > 0) {
-            $this->human_pct = round(($this->human_keystrokes / $total) * 100, 2);
-            $this->ai_pct    = round(($this->ai_patches_applied / $total) * 100, 2);
-        } else {
-            $this->human_pct = 100.00;
-            $this->ai_pct    = 0.00;
-        }
-
+        // Legacy columns are non-nullable. Never combine keystrokes with character counts.
+        $this->human_pct = $this->ai_pct = 0;
+        $this->confidence = 'low';
         $this->last_synced_at = now();
         $this->save();
     }

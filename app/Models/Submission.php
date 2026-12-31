@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Submission extends Model
 {
     use HasFactory;
+    protected $hidden = ['submitted_files', 'submission_notes'];
     protected $fillable = [
+        'submitted_files', 'submission_notes',
         'assignment_id', 'student_id', 'workspace_id', 'workspace_snapshot_path',
         'code_snapshot', 'status', 'submitted_at', 'grade', 'feedback', 'graded_by',
         'grade_published', 'draft_grade', 'rubric_scores',
@@ -22,6 +24,7 @@ class Submission extends Model
         'grade_published' => 'boolean',
         'draft_grade'     => 'float',
         'rubric_scores'   => 'json',
+        'submitted_files' => 'array',
     ];
 
     public function assignment(): BelongsTo

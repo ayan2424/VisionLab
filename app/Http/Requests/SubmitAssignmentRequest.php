@@ -6,27 +6,19 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class SubmitAssignmentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('start', $this->route('assignment'));
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            'assignment_id' => ['required', 'exists:assignments,id'],
-            'workspace_snapshot_id' => ['nullable', 'string'],
+            'assignment_id' => ['sometimes', 'integer', 'in:'.$this->route('assignment')->id],
             'submission_notes' => ['nullable', 'string', 'max:5000'],
-            'attachments' => ['nullable', 'array'],
-            'attachments.*' => ['file', 'max:10240'], // Max 10MB per file
+            'workspace_snapshot_id' => 'prohibited',
+            'attachments' => 'prohibited',
+            'code_snapshot' => 'prohibited',
         ];
     }
 }

@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Events\SubmissionGraded;
 use App\Http\Requests\GradeSubmissionRequest;
 use App\Models\Assignment;
+use App\Models\Workspace;
+use App\Services\AssignmentSnapshot;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\Submission;
 use Illuminate\Http\Request;
 use App\Http\Requests\SubmitAssignmentRequest;
@@ -24,7 +28,7 @@ class SubmissionController extends Controller
 
         $submission = Submission::firstOrCreate(
             ['assignment_id' => $assignment->id, 'student_id' => $user->id],
-            ['status' => 'in_progress', 'code_snapshot' => $assignment->starter_code ?? '']
+            ['status' => 'in_progress']
         );
 
         if ($submission->wasRecentlyCreated) {
@@ -55,35 +59,40 @@ class SubmissionController extends Controller
             ]
         );
 
-        // We trigger the async or sync start so it's ready
-        app(\App\Services\CodeServerManager::class)->startWorkspace($workspace);
+        if (!$submission->workspace_id && !$submission->submitted_at) {
+            $submission->update(['workspace_id' => $workspace->id]);
+        }
 
         return redirect()->route('submissions.ide', $assignment->id);
     }
 
-    public function submit(SubmitAssignmentRequest $request, Assignment $assignment)
+    public function submit(SubmitAssignmentRequest $request, Assignment $assignment, AssignmentSnapshot $snapshot)
     {
-        $user = Auth::user();
-        if (!$user->isStudent()) abort(403);
-
-        $validated = $request->validated();
-
-        $submission = Submission::where('assignment_id', $assignment->id)
-                                ->where('student_id', $user->id)
-                                ->firstOrFail();
-
+        $student = $request->user();
+        $submission = $assignment->submissions()->where('student_id', $student->id)->firstOrFail();
         $this->authorize('submit', $submission);
+        $workspaces = Workspace::where('student_id', $student->id)
+            ->where('assignment_id', $assignment->id)->where('course_id', $assignment->course_id)
+            ->when($submission->workspace_id, fn ($q, $id) => $q->whereKey($id))->limit(2)->get();
+        if ($workspaces->count() !== 1) {
+            throw ValidationException::withMessages(['snapshot' => 'No unique lab found. Open the assignment lab and retry.']);
+        }
+        $workspace = $workspaces->first();
+        $files = $snapshot->capture($workspace);
+        DB::transaction(function () use ($submission, $workspace, $files, $request) {
+            $locked = Submission::lockForUpdate()->findOrFail($submission->id);
+            $this->authorize('submit', $locked);
+            abort_if($locked->workspace_id && $locked->workspace_id !== $workspace->id, 409);
+            $locked->update([
+                'submitted_files' => $files, 'workspace_id' => $workspace->id,
+                'submission_notes' => $request->validated('submission_notes'),
+                'code_snapshot' => null,
+                'status' => $locked->assignment->isPastDue() ? 'late' : 'submitted',
+                'submitted_at' => now(),
+            ]);
+        });
 
-        $isLate = $assignment->due_date && now()->gt($assignment->due_date);
-
-        $submission->update([
-            'code_snapshot' => $request->code_snapshot ?? $submission->code_snapshot,
-            'status'        => $isLate ? 'late' : 'submitted',
-            'submitted_at'  => now(),
-        ]);
-
-        return redirect()->route('assignments.show', $assignment)
-                         ->with('success', $isLate ? 'Submitted (late).' : 'Assignment submitted successfully!');
+        return redirect()->route('assignments.show', $assignment)->with('success', 'Submission received.');
     }
 
     public function saveSnapshot(Request $request, Assignment $assignment)
@@ -99,7 +108,8 @@ class SubmissionController extends Controller
                                 
         $this->authorize('submit', $submission);
 
-        $submission->update(['code_snapshot' => $request->code_snapshot ?? '']);
+        abort_unless(Submission::whereKey($submission->id)->whereNull('submitted_at')
+            ->where('status', 'in_progress')->update(['code_snapshot' => $request->code_snapshot ?? '']), 409);
 
         return response()->json(['success' => true]);
     }
@@ -161,7 +171,7 @@ class SubmissionController extends Controller
         $course     = $assignment->course;
 
         $canGrade = ($user->isAdmin() || ($user->isInstructor() && $course->instructor_id === $user->id))
-                    && in_array($submission->status, ['submitted', 'late', 'graded']);
+                    && $submission->submitted_at && in_array($submission->status, ['submitted', 'late', 'graded']);
 
         // Previous / next submission for the same assignment (for instructor navigation)
         $siblings        = Submission::where('assignment_id', $assignment->id)
@@ -175,7 +185,7 @@ class SubmissionController extends Controller
                             ? Submission::with('student')->find($siblings[$currentIndex + 1])
                             : null;
 
-        $submission->load('student');
+        $submission->load(['student', 'forensics'])->makeVisible(['submitted_files', 'submission_notes']);
         return Inertia::render('Submissions/Show', compact(
             'submission', 'assignment', 'course',
             'canGrade', 'prevSubmission', 'nextSubmission'
@@ -185,6 +195,7 @@ class SubmissionController extends Controller
     public function grade(GradeSubmissionRequest $request, Submission $submission)
     {
         $user      = Auth::user();
+        abort_unless($submission->submitted_at && in_array($submission->status, ['submitted', 'late', 'graded'], true), 409);
         $validated = $request->validated();
 
         $submission->update([
@@ -241,7 +252,7 @@ class SubmissionController extends Controller
         $statusFilter = $request->query('status', 'pending');
 
         // Build base query
-        $query = Submission::with(['student', 'assignment.course'])
+        $query = Submission::with(['student', 'assignment.course'])->whereNotNull('submitted_at')
             ->whereHas('assignment.course', function ($q) use ($user) {
                 if ($user->isInstructor()) {
                     $q->where('instructor_id', $user->id);
@@ -279,12 +290,15 @@ class SubmissionController extends Controller
         )->orderBy('title')->get();
 
         // Stats
-        $statsBase = Submission::whereHas('assignment.course', function ($q) use ($user) {
+        $statsBase = Submission::whereNotNull('submitted_at')->whereHas('assignment.course', function ($q) use ($user) {
             if ($user->isInstructor()) {
                 $q->where('instructor_id', $user->id);
             }
         });
 
+        if ($courseFilter) {
+            $statsBase->whereHas('assignment', fn ($q) => $q->where('course_id', $courseFilter));
+        }
         $stats = [
             'pending' => (clone $statsBase)->whereIn('status', ['submitted', 'late'])->count(),
             'late'    => (clone $statsBase)->where('status', 'late')->count(),
@@ -299,7 +313,7 @@ class SubmissionController extends Controller
             ->join('assignments', 'assignments.id', '=', 'submissions.assignment_id')
             ->join('courses', 'courses.id', '=', 'assignments.course_id')
             ->when($user->isInstructor(), fn ($q) => $q->where('courses.instructor_id', $user->id))
-            ->whereIn('submissions.status', ['submitted', 'late'])
+            ->whereNotNull('submissions.submitted_at')->whereIn('submissions.status', ['submitted', 'late'])
             ->groupBy('assignments.course_id')
             ->pluck('cnt', 'course_id')
             ->toArray();

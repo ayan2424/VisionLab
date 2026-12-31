@@ -18,7 +18,7 @@ class CheckLateSubs extends Command
      *
      * @var string
      */
-    protected $description = 'Mark in_progress submissions as late if the assignment due date has passed';
+    protected $description = 'Identify overdue drafts without publishing them to the grading queue';
 
     /**
      * Execute the console command.
@@ -30,8 +30,8 @@ class CheckLateSubs extends Command
                 $query->whereNotNull('due_date')
                       ->where('due_date', '<', now());
             })
-            ->update(['status' => 'late']);
+            ->whereNull('submitted_at')->count();
 
-        $this->info("Marked {$count} submissions as late.");
+        $this->info("Found {$count} overdue drafts.");
     }
 }

@@ -56,9 +56,16 @@ export default function AssignmentShow({
         router.post(`/assignments/${assignment.id}/start`);
     };
 
+    const [saving, setSaving] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const [notes, setNotes] = React.useState('');
     const submitLab = () => {
-        if (!window.confirm('Submit your current workspace snapshot for grading?')) return;
-        router.post(`/assignments/${assignment.id}/submit`);
+        if (!window.confirm('Submit saved text files for grading? Hidden files, dependencies and build output are excluded. This cannot be changed later.')) return;
+        router.post(`/assignments/${assignment.id}/submit`, { submission_notes: notes }, {
+            onStart: () => { setSaving(true); setError(''); },
+            onError: errors => setError(Object.values(errors).join(' ')),
+            onFinish: () => setSaving(false),
+        });
     };
 
     const deleteAssignment = () => {
@@ -139,11 +146,18 @@ export default function AssignmentShow({
                                             <Play className="h-4 w-4" />
                                             Resume Cloud IDE
                                         </Link>
+                                        {submission.submitted_at && <Link href={'/submissions/' + submission.id} className="vl-btn-secondary">
+                                            Receipt #{submission.id} · {new Date(submission.submitted_at).toLocaleString()}
+                                        </Link>}
                                         {submission.status === 'in_progress' && (
-                                            <button type="button" onClick={submitLab} className="vl-btn-secondary">
+                                            <>
+                                            <textarea aria-label="Submission notes" className="vl-input w-full" placeholder="Notes for your instructor (optional)" maxLength={5000} value={notes} onChange={e => setNotes(e.target.value)} />
+                                            <button type="button" disabled={saving} onClick={submitLab} className="vl-btn-secondary">
                                                 <Send className="h-4 w-4" />
-                                                Submit for Grading
+                                                {saving ? 'Capturing files…' : 'Submit for Grading'}
                                             </button>
+                                            {error && <p role="alert" className="text-rose-500">{error}</p>}
+                                            </>
                                         )}
                                     </>
                                 )}

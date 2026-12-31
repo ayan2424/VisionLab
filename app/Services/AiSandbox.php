@@ -136,19 +136,25 @@ class AiSandbox
             }
         }
 
-        $currentContent = $this->readFile($workspace, $relativePath);
-        if ($currentContent === null) {
-            if (empty($searchBlock)) {
-                $currentContent = '';
-            } else {
-                return ['error' => "File not found: {$relativePath}"];
-            }
+        if (!$workspace->permitsAi() || $this->manager->sanitizeWorkspaceRelativePath($relativePath) !== $relativePath) {
+            return ['error' => 'This workspace or path does not permit a patch.'];
         }
-
-        $patchedContent = str_replace($searchBlock, $replaceBlock, $currentContent);
-
-        if ($patchedContent === $currentContent && !empty($searchBlock)) {
-            return ['error' => "Could not find the exact search block in the file. Context might have changed."];
+        $current = $this->readFile($workspace, $relativePath);
+        $currentContent = $current ?? '';
+        if ($searchBlock === '') {
+            if ($current !== null) {
+                return ['error' => 'Choose an exact search block for an existing file.'];
+            }
+            $patchedContent = $replaceBlock;
+        } else {
+            $offset = strpos($currentContent, $searchBlock);
+            if ($offset === false || strpos($currentContent, $searchBlock, $offset + 1) !== false) {
+                return ['error' => 'Choose one exact, unique search block.'];
+            }
+            $patchedContent = substr_replace($currentContent, $replaceBlock, $offset, strlen($searchBlock));
+        }
+        if ($patchedContent === $currentContent) {
+            return ['error' => 'The patch would not change any content.'];
         }
 
         // Generate unified diff
@@ -173,20 +179,14 @@ class AiSandbox
             $diffOutput = $this->getPhpNativeDiff($currentContent, $patchedContent);
         }
 
-        // Store snapshot
-        $snapshot = AiSnapshot::create([
-            'workspace_id' => $workspace->id,
-            'file_path'    => $relativePath,
-            'content'      => $currentContent,
-            'created_by'   => Auth::id() ?? $workspace->student_id ?? 1,
-        ]);
-
         // Store pending patch
         $patch = AiPendingPatch::create([
             'workspace_id'     => $workspace->id,
             'session_id'       => $sessionId,
             'file_path'        => $relativePath,
             'original_content' => $currentContent,
+            'original_hash' => $current === null ? 'absent' : hash('sha256', $current),
+            'patched_hash' => hash('sha256', $patchedContent),
             'patched_content'  => $patchedContent,
             'diff'             => $diffOutput,
             'status'           => 'pending',
@@ -204,65 +204,54 @@ class AiSandbox
      */
     public function applyPatch(AiPendingPatch $patch): bool
     {
-        if ($patch->status !== 'pending') {
-            return false;
-        }
-
-        $workspace = Workspace::find($patch->workspace_id);
-        if (!$workspace) return false;
-
-        $success = $this->manager->writeFile($workspace, $patch->file_path, $patch->patched_content);
-
-        if ($success) {
-            $patch->update(['status' => 'approved']);
-
-            AiActionsLog::create([
-                'user_id'       => Auth::id() ?? $workspace->student_id ?? 1,
-                'workspace_ref' => 'ws-' . $workspace->id,
-                'action_type'   => 'apply_patch',
-                'file_path'     => $patch->file_path,
-                'diff_summary'  => "Applied patch #{$patch->id}",
-                'mode'          => 'AGENT',
-            ]);
-        }
-
-        return $success;
+        return $this->review($patch, false);
     }
 
-    /**
-     * Rollback a patch from a snapshot.
-     */
     public function rollbackPatch(AiPendingPatch $patch): bool
     {
-        $workspace = Workspace::find($patch->workspace_id);
-        if (!$workspace) return false;
+        return $this->review($patch, true);
+    }
 
-        $snapshot = AiSnapshot::where('workspace_id', $workspace->id)
-            ->where('file_path', $patch->file_path)
-            ->where('created_at', '<=', $patch->created_at)
-            ->orderBy('created_at', 'desc')
-            ->first();
-
-        if (!$snapshot) {
-            return false;
-        }
-
-        $success = $this->manager->writeFile($workspace, $patch->file_path, $snapshot->content);
-        
-        if ($success) {
-            $patch->update(['status' => 'rejected']);
-            
-            AiActionsLog::create([
-                'user_id'       => Auth::id() ?? $workspace->student_id ?? 1,
-                'workspace_ref' => 'ws-' . $workspace->id,
-                'action_type'   => 'rollback_patch',
-                'file_path'     => $patch->file_path,
-                'diff_summary'  => "Rolled back patch #{$patch->id}",
-                'mode'          => 'AGENT',
+    private function review(AiPendingPatch $proposal, bool $rollback): bool
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($proposal, $rollback) {
+            $workspace = Workspace::lockForUpdate()->findOrFail($proposal->workspace_id);
+            $patch = AiPendingPatch::lockForUpdate()->findOrFail($proposal->id);
+            if ($patch->workspace_id !== $workspace->id || !$workspace->permitsAi()
+                || !Auth::user()?->can('writeFiles', $workspace)
+                || ($rollback ? !$patch->isApproved() : !$patch->canBeReviewed())) {
+                return false;
+            }
+            $created = $patch->original_hash === 'absent';
+            $expected = $rollback ? $patch->patched_content : ($created ? null : $patch->original_content);
+            $target = $rollback ? $patch->original_content : $patch->patched_content;
+            if ($this->readFile($workspace, $patch->file_path) !== $expected) {
+                return false;
+            }
+            // Rolling back a newly created file requires a separately reviewed deletion.
+            if ($rollback && $created) {
+                return false;
+            }
+            $patch->update([
+                'status' => $rollback ? 'rejected' : 'approved',
+                'reviewer_id' => Auth::id(), 'reviewed_at' => now(),
             ]);
-        }
-
-        return $success;
+            AiSnapshot::create([
+                'workspace_id' => $workspace->id, 'file_path' => $patch->file_path,
+                'content' => $expected ?? '', 'created_by' => Auth::id(),
+            ]);
+            AiActionsLog::create([
+                'user_id' => Auth::id(), 'workspace_id' => $workspace->id,
+                'workspace_ref' => 'ws-'.$workspace->id,
+                'action_type' => $rollback ? 'rollback_patch' : 'apply_patch',
+                'file_path' => $patch->file_path, 'diff_summary' => 'Review #'.$patch->id,
+                'mode' => 'AGENT',
+            ]);
+            if (!$this->manager->replaceReviewedFile($workspace, $patch->file_path, $expected, $target)) {
+                abort(409, 'File changed or unavailable. Refresh and review again.');
+            }
+            return true;
+        });
     }
 
     /**
@@ -276,7 +265,7 @@ class AiSandbox
         
         $i = 0; $j = 0;
         while ($i < count($oldLines) || $j < count($newLines)) {
-            if (isset($oldLines[$i]) && isset($newLines[$j]) && trim($oldLines[$i]) === trim($newLines[$j])) {
+            if (isset($oldLines[$i]) && isset($newLines[$j]) && $oldLines[$i] === $newLines[$j]) {
                 $diff[] = ' ' . $oldLines[$i];
                 $i++;
                 $j++;

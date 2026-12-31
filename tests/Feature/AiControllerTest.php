@@ -34,12 +34,12 @@ class AiControllerTest extends TestCase
 
     // ── AI Streamed Completions ───────────────────────────────────────────
 
-    public function test_authenticated_user_can_request_chat_completions(): void
+    public function test_unconfigured_provider_does_not_issue_proposals_or_consume_quota(): void
     {
         Event::fake([PatchProposed::class]);
         $setup = $this->createSetup();
 
-        // Let's assert completions endpoint yields streamed response in demo mode
+        config(['visionlab.ai.api_key' => null]);
         $response = $this->actingAs($setup['student'])
                          ->withHeader('X-Workspace-Id', 'ws-' . $setup['workspace']->id)
                          ->post(route('api.ai.chat.completions'), [
@@ -49,14 +49,10 @@ class AiControllerTest extends TestCase
                              'stream' => true,
                          ]);
 
-        $response->assertOk();
-        $this->assertStringContainsString('text/event-stream', $response->headers->get('Content-Type'));
-
-        // Execute the streamed response callback to trigger generator iteration
-        $response->sendContent();
-
-        // Verify that demo-mode dispatches PatchProposed broadcast event
-        Event::assertDispatched(PatchProposed::class);
+        $response->assertStatus(503);
+        Event::assertNotDispatched(PatchProposed::class);
+        $this->assertDatabaseCount('ai_pending_patches', 0);
+        $this->assertDatabaseCount('ai_actions_log', 0);
     }
 
     // ── Human-In-The-Loop Patch Approvals & Rejections ────────────────────

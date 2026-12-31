@@ -189,7 +189,7 @@ export default function AssignmentForm({
                                 onChange={(e) => form.setData('is_locked', e.target.checked)}
                                 className="h-4 w-4 rounded text-amber-500"
                             />
-                            Enable VisionGuard Exam Lockdown
+                            Enable exam mode (disable lab AI and patch approvals)
                         </label>
 
                         <div className="flex flex-wrap items-center gap-3 pt-2">

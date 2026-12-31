@@ -24,7 +24,7 @@ class SubmissionPolicy
     public function submit(User $user, Submission $submission): bool
     {
         return $user->id === $submission->student_id
-            && $submission->status !== 'graded';
+            && $submission->status === 'in_progress' && !$submission->submitted_at;
     }
 
     /** Only the course instructor or admin can grade. */

@@ -16,6 +16,9 @@ interface SubmissionShowProps {
         status: string;
         grade: number | null;
         feedback?: string | null;
+        submitted_files?: {path: string; content: string}[] | null;
+        submission_notes?: string | null;
+        forensics?: {human_keystrokes:number; ai_characters:number; paste_char_total:number; last_synced_at:string} | null;
         code_snapshot?: string | null;
         submitted_at?: string | null;
         student?: { id: number; name: string; email: string } | null;
@@ -114,9 +117,23 @@ export default function SubmissionShow({
                                     <span>{new Date(submission.submitted_at).toLocaleString()}</span>
                                 )}
                             </div>
-                            <pre className="max-h-[520px] overflow-auto rounded-xl bg-[#05080F] p-5 font-mono text-xs leading-relaxed text-sky-100 ring-1 ring-white/10">
+                            {submission.submission_notes && <p className="whitespace-pre-wrap break-words text-sm">{submission.submission_notes}</p>}
+                            {submission.submitted_files?.length ? submission.submitted_files.map((file, i) => (
+                                <details key={file.path} open={i === 0} className="rounded-xl border border-vl-line p-3">
+                                    <summary className="cursor-pointer break-all font-mono text-sm">{file.path}</summary>
+                                    <pre className="mt-2 max-h-[520px] overflow-auto bg-[#05080F] p-4 text-xs text-sky-100">{file.content}</pre>
+                                </details>
+                            )) : <pre className="max-h-[520px] overflow-auto rounded-xl bg-[#05080F] p-5 font-mono text-xs leading-relaxed text-sky-100 ring-1 ring-white/10">
                                 {submission.code_snapshot || '// No code snapshot recorded for this submission.'}
-                            </pre>
+                            </pre>}
+                            <section className="space-y-2 pt-4 text-sm">
+                                <h3 className="font-semibold">VisionGuard activity</h3>
+                                {submission.forensics ? <>
+                                    <p>{submission.forensics.human_keystrokes} keystrokes · {submission.forensics.ai_characters} AI-inserted characters · {submission.forensics.paste_char_total} pasted characters</p>
+                                    <p>Last reported {new Date(submission.forensics.last_synced_at).toLocaleString()}</p>
+                                    <p className="text-vl-ink-muted">Paste origin is unknown. Editor activity alone cannot establish authorship.</p>
+                                </> : <p>No activity reported for this attempt.</p>}
+                            </section>
                         </div>
                     </SpotlightSurface>
 
