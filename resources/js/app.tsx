@@ -15,6 +15,17 @@ try {
 
 const pages = import.meta.glob('./Pages/**/*.tsx');
 
+const mount = document.getElementById('app');
+const offline = mount && !mount.hasAttribute('data-page');
+if (offline) {
+    mount.setAttribute('data-page', JSON.stringify({component: 'Public/Offline', props: {}, url: location.pathname, version: null}));
+}
+if (import.meta.env.PROD && !offline && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/serviceworker.js').catch(error => {
+        console.warn('Offline mode unavailable', error);
+    }));
+}
+
 createInertiaApp({
     title: (title) => (title ? `${title} — VisionLab` : 'VisionLab — Sovereign University Coding Labs'),
     resolve: async (name) => {

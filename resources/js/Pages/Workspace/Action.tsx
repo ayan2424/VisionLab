@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import React, { useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
@@ -25,7 +26,6 @@ export default function WorkspaceAction({ workspace, mode }: WorkspaceActionProp
 
     useEffect(() => {
         let cancelled = false;
-        const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
         const endpoint =
             mode === 'rebuild'
                 ? `/workspace/${workspace.slug}/rebuild/process`
@@ -36,7 +36,7 @@ export default function WorkspaceAction({ workspace, mode }: WorkspaceActionProp
                 const res = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
-                        'X-CSRF-TOKEN': csrf,
+                        ...csrfHeaders(),
                         Accept: 'application/json',
                     },
                 });

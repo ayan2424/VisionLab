@@ -141,6 +141,11 @@ class User extends Authenticatable
 
     // ── Relationships: Notifications / Prefs ────────────────────────
 
+    public function routeNotificationForWebPush()
+    {
+        return $this->pushSubscriptions()->active()->get();
+    }
+
     public function pushSubscriptions(): HasMany
     {
         return $this->hasMany(PushSubscription::class);

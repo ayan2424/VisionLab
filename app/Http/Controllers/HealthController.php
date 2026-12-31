@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -33,14 +34,14 @@ class HealthController extends Controller
     {
         [$checks, $status] = $this->runProbes();
 
-        // If any critical infrastructure is down, set HTTP status to 503
-        $httpCode = ($checks['database'] && $checks['redis']) ? 200 : 503;
+        $httpCode = $status === 'operational' ? 200 : 503;
 
         return response()->json([
             'status'    => $status,
+            'database'  => $checks['database'] ? 'connected' : 'error',
             'timestamp' => now()->toIso8601String(),
             'checks'    => $checks,
-        ], $httpCode);
+        ], $httpCode)->header('Cache-Control', 'no-store');
     }
 
     /**
@@ -71,45 +72,44 @@ class HealthController extends Controller
             'jitsi_config'=> false,
         ];
 
-        $status = 'operational';
-
-        // 1. Database Probe
         try {
-            DB::connection()->getPdo();
-            $checks['database'] = true;
+            $checks['database'] = DB::selectOne('select 1 as ok')->ok == 1;
+        } catch (\Throwable) {}
+
+        try {
+            $checks['redis'] = (bool) Redis::connection()->ping();
+        } catch (\Throwable) {}
+
+        try {
+            $options = config('broadcasting.connections.reverb.options');
+            if (config('broadcasting.default') === 'reverb' && !empty($options['host'])) {
+                $url = sprintf('%s://%s:%d/up', $options['scheme'], $options['host'], $options['port']);
+                $response = Http::timeout(2)->connectTimeout(1)->withoutRedirecting()->get($url);
+                $checks['reverb'] = $response->ok() && $response->json('health') === 'OK';
+            }
+        } catch (\Throwable) {}
+
+        try {
+            $disk = Storage::disk('local');
+            $path = '.health-'.bin2hex(random_bytes(8));
+            if ($disk->put($path, 'ok')) {
+                try {
+                    $checks['storage'] = $disk->get($path) === 'ok';
+                } finally {
+                    if (!$disk->delete($path)) $checks['storage'] = false;
+                }
+            }
         } catch (\Throwable) {
-            $status = 'degraded';
+            $checks['storage'] = false;
         }
 
-        // 2. Redis Probe
-        try {
-            Redis::connection()->ping();
-            $checks['redis'] = true;
-        } catch (\Throwable) {
-            $status = 'degraded';
-        }
+        $checks['ai_config'] = filled(config('visionlab.ai.provider')) && filled(config('visionlab.ai.api_key'));
+        $checks['jitsi_config'] = filled(config('visionlab.jitsi.domain')) && filled(config('visionlab.jitsi.app_id'))
+            && filled(config('visionlab.jitsi.jwt_secret'));
+        $required = ['database', 'redis', 'storage'];
+        if (config('broadcasting.default') === 'reverb') $required[] = 'reverb';
+        $healthy = !in_array(false, array_intersect_key($checks, array_flip($required)), true);
 
-        // 3. Reverb Probe (Check if broadcast driver is reverb)
-        try {
-            $checks['reverb'] = config('broadcasting.default') === 'reverb';
-        } catch (\Throwable) {
-            $status = 'degraded';
-        }
-
-        // 4. Storage Probe
-        try {
-            $checks['storage'] = Storage::disk('local')->put('.health', 'ok');
-            Storage::disk('local')->delete('.health');
-        } catch (\Throwable) {
-            $status = 'degraded';
-        }
-
-        // 5. AI Config Probe
-        $checks['ai_config'] = !empty(config('visionlab.ai.provider')) && !empty(config('visionlab.ai.api_key'));
-
-        // 6. Jitsi Config Probe
-        $checks['jitsi_config'] = !empty(config('visionlab.jitsi.app_id'));
-
-        return [$checks, $status];
+        return [$checks, $healthy ? 'operational' : 'degraded'];
     }
 }

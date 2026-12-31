@@ -23,7 +23,7 @@
             "name": "New Workspace",
             "short_name": "Workspace",
             "description": "Create a new code-server workspace",
-            "url": "/workspaces",
+            "url": "/workspace/create",
             "icons": [{"src": "/icon-192.png", "sizes": "192x192"}]
         },
         {

@@ -201,6 +201,17 @@ class SubmissionController extends Controller
             return $record;
         });
 
+        if ($submission->wasChanged(['grade', 'status', 'feedback'])) {
+            try {
+                $submission->student->notify(new \App\Notifications\AssignmentGradedNotification(
+                    $submission->assignment->title, $submission->assignment->course->title,
+                    $submission->grade, $submission->assignment->max_points, $submission->id
+                ));
+            } catch (\Throwable $error) {
+                report($error);
+            }
+        }
+
         // Broadcast real-time notification to student
         try {
             broadcast(new SubmissionGraded($submission->fresh(['assignment', 'grader'])));

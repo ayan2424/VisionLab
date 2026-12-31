@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import React from 'react';
 import { Link, router } from '@inertiajs/react';
 import { motion } from 'motion/react';
@@ -28,10 +29,9 @@ export default function WorkspaceIndex({
     };
 
     const handleStop = async (slug: string) => {
-        const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
         await fetch(`/workspace/${slug}/stop`, {
             method: 'POST',
-            headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json' },
+            headers: { ...csrfHeaders(), Accept: 'application/json' },
         });
         router.reload({ only: ['workspaces'] });
     };

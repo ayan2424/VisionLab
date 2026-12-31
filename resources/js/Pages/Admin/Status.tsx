@@ -21,16 +21,19 @@ const PROBE_META: Record<string, { label: string; description: string }> = {
         label: 'Artifact & Local Storage Disk',
         description: 'Read/write probe for SHA-256 verified VSIX extension archives and exports.',
     },
+    jitsi_config: {
+        label: 'Jitsi configuration',
+        description: 'Checks for a domain and signing credentials. This does not test calls.',
+    },
     ai_config: {
         label: 'Sovereign AI Provider Config',
         description: 'Configured provider endpoint and credentials for human-gated AI completions.',
     },
 };
 
-export default function AdminStatus({ checks }: { checks: Record<string, boolean> }) {
-    // Filter out decommissioned jitsi_config from UI operational status
-    const activeProbes = Object.entries(checks).filter(([key]) => key !== 'jitsi_config');
-    const allOperational = activeProbes.every(([, ok]) => ok);
+export default function AdminStatus({ checks, status }: { checks: Record<string, boolean>; status: string }) {
+    const activeProbes = Object.entries(checks);
+    const allOperational = status === 'operational';
 
     return (
         <PortalLayout title="System Status" pageTitle="Cluster Telemetry" adminMode>
@@ -50,7 +53,7 @@ export default function AdminStatus({ checks }: { checks: Record<string, boolean
                         </div>
 
                         <MagneticButton
-                            onClick={() => router.reload({ only: ['checks'] })}
+                            onClick={() => router.reload({ only: ['checks', 'status'] })}
                             variant="secondary"
                             size="sm"
                         >
@@ -83,7 +86,7 @@ export default function AdminStatus({ checks }: { checks: Record<string, boolean
                                 </div>
                                 <p className="mt-3 text-xs leading-relaxed text-vl-ink-secondary">{meta.description}</p>
                                 <p className="mt-4 font-mono text-[11px] text-vl-ink-muted">
-                                    probe: {key} · {ok ? 'PASS' : 'DEGRADED'}
+                                    probe: {key} · {key.endsWith('_config') ? (ok ? 'CONFIGURED' : 'UNCONFIGURED') : ok ? 'PASS' : 'UNAVAILABLE'}
                                 </p>
                             </SpotlightSurface>
                         );

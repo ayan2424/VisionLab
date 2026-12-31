@@ -1,3 +1,4 @@
+import { useInbox, InboxList } from '@/components/Inbox';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -90,7 +91,9 @@ export function PortalLayout({
 
     const user = props.auth.user!;
     const notifications: PortalNotification[] = props.recentNotifications ?? [];
-    const unreadCount = props.unreadAnnouncementsCount ?? 0;
+    const announcementCount = props.unreadAnnouncementsCount ?? 0;
+    const inbox = useInbox(user.id);
+    const unreadCount = announcementCount + inbox.count;
     const activeLocale = PORTAL_LOCALES.find((l) => l.code === locale) ?? PORTAL_LOCALES[0];
     const settingsHref = adminMode && user.role === 'admin' ? '/admin/system' : '/profile';
 
@@ -240,7 +243,7 @@ export function PortalLayout({
                 href: '/announcements',
                 icon: Bell,
                 matchPrefix: '/announcements',
-                badge: unreadCount > 0 ? unreadCount : undefined,
+                badge: announcementCount > 0 ? announcementCount : undefined,
             },
             ...(user.role === 'student' ? [{ label: 'Progress', href: '/progress', icon: TrendingUp }] : []),
             { label: 'Achievements', href: '/gamification', icon: Award },
@@ -260,7 +263,7 @@ export function PortalLayout({
         }
 
         return groups;
-    }, [adminMode, user.role, unreadCount]);
+    }, [adminMode, user.role, announcementCount]);
 
     const isActive = (href: string, matchPrefix?: string) => {
         const cleanUrl = url.split('?')[0];
@@ -707,7 +710,8 @@ export function PortalLayout({
 
                                         {/* Notifications Feed */}
                                         <div className="vl-sidebar-scroll max-h-[340px] divide-y divide-slate-900/5 dark:divide-white/5">
-                                            {notifications.length === 0 ? (
+                                            <InboxList inbox={inbox} />
+                                            {notifications.length === 0 && inbox.count === 0 ? (
                                                 <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                                                     <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-500/10 text-sky-600 dark:bg-sky-400/15 dark:text-sky-300">
                                                         <CheckCircle2 className="h-5 w-5" />

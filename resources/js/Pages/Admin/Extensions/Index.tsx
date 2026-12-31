@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import { Pagination } from '@/components/Pagination';
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
@@ -32,10 +33,9 @@ export default function AdminExtensionsIndex({ extensions, search: initialSearch
     );
 
     const toggleExtension = async (id: number) => {
-        const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
         const res = await fetch(`/admin/extensions/${id}/toggle`, {
             method: 'PATCH',
-            headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+            headers: { ...csrfHeaders(), Accept: 'application/json' },
         });
         if (res.ok) {
             const data = await res.json();

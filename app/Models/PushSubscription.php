@@ -2,15 +2,22 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use NotificationChannels\WebPush\PushSubscription as BaseSubscription;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * PushSubscription — Stores VAPID Web Push subscription data.
  * Each subscription is bound to an authenticated user.
  */
-class PushSubscription extends Model
+class PushSubscription extends BaseSubscription
 {
+    protected $table = 'push_subscriptions';
+
+    public function getPublicKeyAttribute(): string
+    {
+        return $this->p256dh_key;
+    }
+
     protected $fillable = [
         'user_id', 'endpoint', 'p256dh_key', 'auth_token',
         'content_encoding', 'browser_info', 'revoked_at',

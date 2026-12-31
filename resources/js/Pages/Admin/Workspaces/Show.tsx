@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import React, { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { Archive, ArrowLeft, Cpu, ShieldCheck, Square, Trash2 } from 'lucide-react';
@@ -35,10 +36,9 @@ export default function AdminWorkspaceShow({
     });
 
     const toggleExtension = async (extId: number) => {
-        const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
         const res = await fetch(`/admin/workspaces/${workspace.slug}/extensions/${extId}/toggle`, {
             method: 'PATCH',
-            headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+            headers: { ...csrfHeaders(), Accept: 'application/json' },
         });
         if (res.ok) {
             const data = await res.json();

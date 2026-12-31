@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import React, { useEffect, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { motion } from 'motion/react';
@@ -45,14 +46,13 @@ export default function WorkspaceIde({
         if (!needsBoot && initialUrl) return;
 
         let cancelled = false;
-        const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
 
         const boot = async () => {
             try {
                 setBootStep(1);
                 const res = await fetch(`/workspace/${workspace.slug}/start`, {
                     method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                    headers: { ...csrfHeaders(), Accept: 'application/json' },
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || 'Workspace startup failed.');
@@ -97,9 +97,8 @@ export default function WorkspaceIde({
         if (!ideUrl || bootStep !== 3) return;
         const renew = () => {
             if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
-            const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
             fetch('/workspace/' + workspace.slug + '/heartbeat', {
-                method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                method: 'POST', headers: { ...csrfHeaders(), Accept: 'application/json' },
             }).catch(() => undefined);
         };
         const timer = window.setInterval(renew, 60000);

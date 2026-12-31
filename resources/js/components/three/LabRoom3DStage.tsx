@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -379,10 +380,9 @@ function RoomStage({ isDark, seats, selectedSeat, setSelectedSeat }: {
         setAiInput('');
         setBusy(true);
         setAiMessages(prev => [...prev, { from: 'user', text: question }]);
-        const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
         try {
             const result = await fetch('/lab-room/' + encodeURIComponent(selectedSeat.workspaceSlug) + '/ask', {
-                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...csrfHeaders(), Accept: 'application/json' },
                 body: JSON.stringify({ question }),
             });
             const data = await result.json();

@@ -50,6 +50,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/lab-room', [\App\Http\Controllers\LabRoomController::class, 'index'])->middleware('throttle:30,1');
     Route::post('/lab-room/{slug}/ask', [\App\Http\Controllers\LabRoomController::class, 'ask'])->middleware('throttle:ai');
 
+    Route::controller(\App\Http\Controllers\PushSubscriptionController::class)->group(function () {
+        Route::get('/inbox', 'index');
+        Route::post('/inbox/{id}/read', 'read');
+        Route::post('/push-subscriptions', 'store')->middleware('throttle:push');
+        Route::delete('/push-subscriptions', 'revoke');
+    });
+
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 

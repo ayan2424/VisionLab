@@ -9,6 +9,7 @@ interface WebhookRow {
     url: string;
     events: string[];
     is_active: boolean;
+    latest_delivery?: { event: string; status: string; attempts: number; response_code?: number } | null;
 }
 
 export default function AdminWebhooksIndex({ webhooks }: { webhooks: WebhookRow[] }) {
@@ -19,7 +20,7 @@ export default function AdminWebhooksIndex({ webhooks }: { webhooks: WebhookRow[
                     <div>
                         <h2 className="font-display text-2xl font-semibold text-vl-ink">Webhook Endpoints</h2>
                         <p className="text-sm text-vl-ink-secondary">
-                            Stream submission, enrollment, and governance audit events to external SIS/LMS integrations.
+                            Send selected submission, workspace and account events to an HTTPS endpoint.
                         </p>
                     </div>
                     <MagneticButton href="/admin/webhooks/create" size="sm" variant="primary">
@@ -40,6 +41,9 @@ export default function AdminWebhooksIndex({ webhooks }: { webhooks: WebhookRow[
                                 <div key={wh.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-vl-bg/80 px-5 py-4">
                                     <div className="min-w-0 space-y-1.5">
                                         <p className="truncate font-mono text-xs font-semibold text-vl-ink">{wh.url}</p>
+                                        <p className="text-xs text-vl-ink-muted">{wh.latest_delivery
+                                            ? [wh.latest_delivery.event, wh.latest_delivery.status, wh.latest_delivery.attempts + ' attempts', wh.latest_delivery.response_code].filter(Boolean).join(' · ')
+                                            : 'No deliveries yet'}</p>
                                         <div className="flex flex-wrap gap-1.5">
                                             {(wh.events ?? []).map((ev) => (
                                                 <span key={ev} className="rounded-full bg-sky-500/15 px-2.5 py-0.5 font-mono text-[10px] text-sky-600 dark:text-sky-300">

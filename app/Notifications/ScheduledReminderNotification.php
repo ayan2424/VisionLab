@@ -20,7 +20,7 @@ class ScheduledReminderNotification extends Notification
 
     public function via($notifiable)
     {
-        return [WebPushChannel::class, 'database'];
+        return config('webpush.vapid.private_key') ? ['database', WebPushChannel::class] : ['database'];
     }
 
     public function toWebPush($notifiable, $notification)

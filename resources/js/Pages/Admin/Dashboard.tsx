@@ -73,23 +73,29 @@ export default function AdminDashboard({
     const [healthChecks, setHealthChecks] = useState<Record<string, boolean> | null>(null);
     const [healthLoading, setHealthLoading] = useState(true);
 
+    const [allHealthy, setHealthy] = useState(false);
     useEffect(() => {
         let active = true;
-        fetch('/healthz', { headers: { Accept: 'application/json' } })
-            .then((r) => r.json())
-            .then((data) => {
-                if (!active || !data?.checks) return;
-                const filtered = Object.fromEntries(
-                    Object.entries(data.checks as Record<string, boolean>).filter(([k]) => k !== 'jitsi_config')
-                );
-                setHealthChecks(filtered);
-            })
-            .catch(() => {})
-            .finally(() => {
+        const refresh = async () => {
+            try {
+                const response = await fetch('/healthz', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+                const data = await response.json();
+                if (!data?.checks) throw new Error();
+                if (active) {
+                    setHealthChecks(data.checks);
+                    setHealthy(data.status === 'operational');
+                }
+            } catch {
+                if (active) setHealthChecks(null);
+            } finally {
                 if (active) setHealthLoading(false);
-            });
+            }
+        };
+        refresh();
+        const timer = setInterval(refresh, 60000);
         return () => {
             active = false;
+            clearInterval(timer);
         };
     }, []);
 
@@ -181,7 +187,7 @@ export default function AdminDashboard({
         padding: '8px 14px',
     };
 
-    const allHealthy = healthChecks ? Object.values(healthChecks).every(Boolean) : false;
+
     const fleetUtilization =
         stats.total_workspaces > 0
             ? Math.min(100, Math.round((stats.active_workspaces / stats.total_workspaces) * 100))
@@ -243,9 +249,10 @@ export default function AdminDashboard({
                             <span className="font-display text-sm font-semibold text-vl-ink">
                                 Service checks
                             </span>
+                            {!healthLoading && !healthChecks && <StatusPill tone="amber">Checks unavailable</StatusPill>}
                             {!healthLoading && healthChecks && (
                                 <StatusPill tone={allHealthy ? 'teal' : 'amber'} pulse={allHealthy}>
-                                    {allHealthy ? 'All Active Probes Operational' : 'Degraded Probe Detected'}
+                                    {allHealthy ? 'Required services operational' : 'Required service unavailable'}
                                 </StatusPill>
                             )}
                         </div>

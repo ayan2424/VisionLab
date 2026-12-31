@@ -1,3 +1,4 @@
+import { csrfHeaders } from '@/lib/csrf';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { AuthUser } from '@/types';
 
@@ -55,11 +56,6 @@ interface PortalShellContextValue {
 }
 
 const PortalShellContext = createContext<PortalShellContextValue | null>(null);
-
-function getCsrfToken(): string {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]');
-    return meta?.content ?? '';
-}
 
 function playSubtleChime(): void {
     try {
@@ -207,7 +203,7 @@ export function PortalShellProvider({ children }: { children: React.ReactNode })
                     headers: {
                         'Content-Type': 'application/json',
                         Accept: 'application/json',
-                        'X-CSRF-TOKEN': getCsrfToken(),
+                        ...csrfHeaders(),
                         'X-Requested-With': 'XMLHttpRequest',
                     },
                     body: JSON.stringify({

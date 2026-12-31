@@ -12,6 +12,17 @@ class AnalyticsObserver
     public function updated($model)
     {
         $this->logEvent($model, 'updated');
+        $event = match (true) {
+            $model instanceof \App\Models\Submission && $model->wasChanged('submitted_at') && $model->submitted_at => 'submission.created',
+            $model instanceof \App\Models\Submission && $model->status === 'graded' && $model->wasChanged(['status','grade','feedback']) => 'submission.graded',
+            $model instanceof \App\Models\User && $model->wasChanged('status') && $model->status === 'suspended' => 'user.suspended',
+            $model instanceof \App\Models\Workspace && $model->wasChanged('status') && $model->status === 'running' => 'workspace.started',
+            $model instanceof \App\Models\Workspace && $model->wasChanged('status') && $model->status === 'stopped' => 'workspace.stopped',
+            default => null,
+        };
+        if ($event) {
+            \App\Jobs\DeliverWebhook::record($event, $model->id);
+        }
     }
 
     protected function logEvent($model, string $action)

@@ -38,6 +38,11 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::policy(Course::class, CoursePolicy::class);
+        \App\Models\AiPendingPatch::created(function ($patch) {
+            if ($patch->status === 'pending') {
+                \App\Jobs\DeliverWebhook::record('ai.patch_proposed', $patch->id);
+            }
+        });
 
         \App\Models\Submission::observe(\App\Observers\AnalyticsObserver::class);
         \App\Models\User::observe(\App\Observers\AnalyticsObserver::class);

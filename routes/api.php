@@ -86,21 +86,7 @@ Route::middleware(['auth:sanctum'])->post('/ai/execute', function (Illuminate\Ht
 | Health Check (Phase 9)
 |--------------------------------------------------------------------------
 */
-Route::get('/health', function () {
-    try {
-        \Illuminate\Support\Facades\DB::connection()->getPdo();
-        $db = true;
-    } catch (\Exception $e) {
-        $db = false;
-    }
-
-    return response()->json([
-        'status'    => $db ? 'healthy' : 'degraded',
-        'database'  => $db ? 'connected' : 'error',
-        'timestamp' => now()->toISOString(),
-        'version'   => '1.0.0',
-    ], $db ? 200 : 503);
-});
+Route::get('/health', [\App\Http\Controllers\HealthController::class, 'check']);
 
 /*
 |--------------------------------------------------------------------------

@@ -11,6 +11,7 @@ $vite = app(Vite::class);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+    <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#05080F">
     <meta name="description" content="VisionLab brings coding workspaces, coursework and feedback together for students and instructors.">
     <title inertia>VisionLab</title>
