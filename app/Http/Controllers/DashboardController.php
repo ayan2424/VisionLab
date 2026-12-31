@@ -31,9 +31,11 @@ class DashboardController extends Controller
 
     private function studentDashboard($user)
     {
-        $courses = Course::whereHas('enrollments', function ($q) use ($user) {
+        $enrolled = Course::whereHas('enrollments', function ($q) use ($user) {
             $q->where('student_id', $user->id)->where('status', 'active');
-        })->with('instructor')->withCount('students')->latest()->take(6)->get();
+        });
+        $courseCount = $enrolled->count();
+        $courses = $enrolled->with('instructor')->withCount('students')->latest()->take(6)->get();
 
         // Upcoming deadlines across all enrolled courses
         $upcomingAssignments = Assignment::whereHas('course.enrollments', function ($q) use ($user) {
@@ -68,28 +70,30 @@ class DashboardController extends Controller
                                         ->whereIn('status', ['in_progress', 'not_started'])
                                         ->count();
 
-        $gradedSubmissions = Submission::where('student_id', $user->id)
-                                       ->where('status', 'graded')
-                                       ->latest('updated_at')
-                                       ->take(3)
-                                       ->with('assignment.course')
-                                       ->get();
+        $graded = Submission::where('student_id', $user->id)->where('status', 'graded');
+        $gradedCount = $graded->count();
+        $gradedSubmissions = $graded
+            ->latest('updated_at')
+            ->take(3)
+            ->with('assignment.course')
+            ->get();
 
         // Streak and badges
         $streak = $user->current_streak ?? 0;
         $badges = UserBadge::where('user_id', $user->id)->latest('earned_at')->take(5)->get();
 
         // Active workspaces
-        $activeWorkspaces = Workspace::where('student_id', $user->id)
-                                      ->where('status', 'running')
-                                      ->with('course')
-                                      ->take(3)
-                                      ->get();
+        $running = Workspace::where('student_id', $user->id)->where('status', 'running');
+        $activeWorkspaceCount = $running->count();
+        $activeWorkspaces = $running
+            ->with('course')
+            ->take(3)
+            ->get();
 
         $data = compact(
             'courses', 'upcomingAssignments', 'recentAnnouncements',
             'unreadAnnouncementCount', 'pendingSubmissions', 'gradedSubmissions',
-            'streak', 'badges', 'activeWorkspaces'
+            'streak', 'badges', 'activeWorkspaces', 'activeWorkspaceCount', 'courseCount', 'gradedCount'
         );
 
         return Inertia::render('Dashboard/Student', $data);
@@ -124,10 +128,18 @@ class DashboardController extends Controller
             $q->where('instructor_id', $user->id);
         })->where('status', 'running')->count();
 
-        // Average grade across all graded submissions
-        $avgGrade = Submission::whereHas('assignment.course', function ($q) use ($user) {
+        // Weight by available points, matching the student progress page.
+        $gradeTotals = Submission::whereHas('assignment.course', function ($q) use ($user) {
             $q->where('instructor_id', $user->id);
-        })->where('status', 'graded')->avg('grade');
+        })->where('submissions.status', 'graded')
+            ->join('assignments', 'assignments.id', '=', 'submissions.assignment_id')
+            ->whereNotNull('submissions.grade')
+            ->where('assignments.max_points', '>', 0)
+            ->selectRaw('COUNT(*) as graded_count, SUM(submissions.grade) as earned, SUM(assignments.max_points) as possible')
+            ->first();
+
+        $gradedCount = (int) $gradeTotals->graded_count;
+        $avgGrade = $gradeTotals->possible > 0 ? 100 * $gradeTotals->earned / $gradeTotals->possible : null;
 
         // AI activity — pending patches across instructor's courses
         $pendingPatches = AiPendingPatch::where('status', 'pending')
@@ -137,7 +149,7 @@ class DashboardController extends Controller
 
         $data = compact(
             'courses', 'pendingGrading', 'totalStudents', 'recentSubmissions',
-            'lateSubmissions', 'activeWorkspaceCount', 'avgGrade', 'pendingPatches'
+            'lateSubmissions', 'activeWorkspaceCount', 'gradedCount', 'avgGrade', 'pendingPatches'
         );
 
         return Inertia::render('Dashboard/Instructor', $data);

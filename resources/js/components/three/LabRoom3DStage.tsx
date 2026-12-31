@@ -127,7 +127,7 @@ function createWallBoardTexture(activeCount: number, patchCount: number): THREE.
 
     ctx.fillStyle = '#38BDF8';
     ctx.font = '700 22px "JetBrains Mono", monospace';
-    ctx.fillText('VISIONLAB LIVE CLUSTER WALL · HALL 04', 44, 60);
+    ctx.fillText('VISIONLAB SAMPLE CLASSROOM', 44, 60);
 
     ctx.fillStyle = '#2DD4BF';
     ctx.font = '700 64px "Satoshi", sans-serif';
@@ -413,7 +413,7 @@ export default function LabRoom3DStage({
     const [aiMessages, setAiMessages] = useState<Array<{ from: 'ai' | 'user'; text: string }>>([
         {
             from: 'ai',
-            text: `Hall 04 telemetry healthy. ${seats.length} isolated Nix containers active — Seat A-02 and Seat B-02 have AI patches awaiting student review.`,
+            text: 'These seats use fictional data. Select a seat and send a message to see its sample readings.',
         },
     ]);
 
@@ -427,7 +427,7 @@ export default function LabRoom3DStage({
             { from: 'user', text: q },
             {
                 from: 'ai',
-                text: `${selectedSeat.studentName} (${selectedSeat.workspaceSlug}) is using ${selectedSeat.cpu} CPU & ${selectedSeat.memory} RAM with ${selectedSeat.humanPct}% verified human authorship. Direct agent writes remain blocked by policy.`,
+                text: `Sample readings for ${selectedSeat.seatLabel} · ${selectedSeat.cpu} CPU and ${selectedSeat.memory} RAM.`,
             },
         ]);
     };
@@ -486,7 +486,7 @@ export default function LabRoom3DStage({
                 <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full bg-white/90 px-3.5 py-1.5 text-xs shadow-lg backdrop-blur-xl ring-1 ring-slate-900/10 dark:bg-[#0B1324]/90 dark:ring-white/15">
                     <span className="inline-flex h-2 w-2 rounded-full bg-teal-400 animate-pulse" />
                     <span className="font-display font-semibold text-slate-900 dark:text-white">
-                        Interactive 3D Lab Floor
+                        3D demo · Sample data
                     </span>
                     <span className="hidden sm:inline font-mono text-[11px] text-slate-500 dark:text-slate-400">
                         · Click any workstation seat to inspect
@@ -518,7 +518,7 @@ export default function LabRoom3DStage({
                         className="inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-sky-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-lg hover:from-sky-400 hover:to-blue-500 transition-all"
                     >
                         <Sparkles className="h-3.5 w-3.5" />
-                        AI Lab Copilot
+                        Demo assistant
                     </button>
                 </div>
             </div>
@@ -604,14 +604,14 @@ export default function LabRoom3DStage({
                                     <Bot className="h-4 w-4" />
                                 </span>
                                 <div>
-                                    <p className="font-display text-xs font-semibold">VisionLab AI Telemetry</p>
-                                    <p className="font-mono text-[10px] opacity-60">Read-Only Advisory</p>
+                                    <p className="font-display text-xs font-semibold">Sample seat details</p>
+                                    <p className="font-mono text-[10px] opacity-60">Scripted demo · No live data</p>
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setAiOpen(false)}
-                                aria-label="Close AI Copilot"
+                                aria-label="Close demo assistant"
                                 className="rounded-full p-1.5 opacity-60 hover:bg-slate-900/10 hover:opacity-100 dark:hover:bg-white/10"
                             >
                                 <X className="h-3.5 w-3.5" />

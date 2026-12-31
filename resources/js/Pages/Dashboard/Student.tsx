@@ -2,8 +2,6 @@ import React, { useMemo } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { motion } from 'motion/react';
 import {
-    Area,
-    AreaChart,
     Cell,
     Pie,
     PieChart,
@@ -77,13 +75,11 @@ interface StudentDashboardProps {
     unreadAnnouncementCount: number;
     pendingSubmissions: number;
     gradedSubmissions: GradedSummary[];
+    gradedCount: number;
+    courseCount: number;
+    activeWorkspaceCount: number;
     streak: number;
     activeWorkspaces: WorkspaceSummary[];
-}
-
-function buildSpark(base: number, pattern: number[]) {
-    const floor = Math.max(base, 2);
-    return pattern.map((m, idx) => ({ idx, v: Math.max(1, Math.round(floor * m)) }));
 }
 
 export default function StudentDashboard({
@@ -93,6 +89,9 @@ export default function StudentDashboard({
     unreadAnnouncementCount,
     pendingSubmissions,
     gradedSubmissions,
+    gradedCount,
+    courseCount,
+    activeWorkspaceCount,
     streak,
     activeWorkspaces,
 }: StudentDashboardProps) {
@@ -100,11 +99,14 @@ export default function StudentDashboard({
     const { props } = usePage<SharedProps>();
     const user = props.auth.user!;
 
-    const nextLevelXp = Math.max(100, user.level * 500);
-    const xpProgressPct = Math.min(100, Math.round(((user.xp % nextLevelXp) / nextLevelXp) * 100));
+    const currentLevelXp = (user.level - 1) ** 2 * 100;
+    const nextLevelXp = user.level ** 2 * 100;
+    const xpProgressPct = Math.min(100, Math.max(0, Math.round(
+        ((user.xp - currentLevelXp) / (nextLevelXp - currentLevelXp)) * 100
+    )));
 
     const completionDonut = useMemo(() => {
-        const done = gradedSubmissions.length;
+        const done = gradedCount;
         const open = pendingSubmissions;
         if (done + open === 0) {
             return [{ name: 'Ready', value: 1, color: '#38BDF8' }];
@@ -113,33 +115,29 @@ export default function StudentDashboard({
             { name: 'Graded', value: done, color: '#2DD4BF' },
             { name: 'Pending', value: open, color: '#FBBF24' },
         ];
-    }, [gradedSubmissions.length, pendingSubmissions]);
+    }, [gradedCount, pendingSubmissions]);
 
-    const sparkCards = useMemo(
+    const summaryCards = useMemo(
         () => [
             {
                 id: 'containers',
                 label: 'Active Containers',
-                value: activeWorkspaces.length,
-                chip: 'Nix IDE',
+                value: activeWorkspaceCount,
+                chip: 'Running',
                 icon: Terminal,
-                stroke: '#38BDF8',
-                gradId: 'stuSparkSky',
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
-                series: buildSpark(activeWorkspaces.length + 1, [0.6, 0.8, 0.72, 0.9, 0.85, 0.95, 1]),
+                href: '/workspace',
             },
             {
                 id: 'pending',
-                label: 'Pending Lab Work',
+                label: 'Lab drafts',
                 value: pendingSubmissions,
-                chip: `${upcomingAssignments.length} due`,
+                chip: `${upcomingAssignments.length} upcoming`,
                 icon: Calendar,
-                stroke: '#FBBF24',
-                gradId: 'stuSparkAmber',
                 chipTone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
                 iconTone: 'bg-amber-500/15 text-amber-500 dark:text-amber-300',
-                series: buildSpark(pendingSubmissions + 1, [0.95, 0.85, 0.78, 0.82, 0.7, 0.65, 0.74]),
+                href: '/progress',
             },
             {
                 id: 'streak',
@@ -147,33 +145,29 @@ export default function StudentDashboard({
                 value: `${streak}d`,
                 chip: `Lvl ${user.level}`,
                 icon: Flame,
-                stroke: '#2DD4BF',
-                gradId: 'stuSparkTeal',
                 chipTone: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
                 iconTone: 'bg-teal-500/15 text-teal-500 dark:text-teal-300',
-                series: buildSpark(streak + 2, [0.5, 0.62, 0.7, 0.8, 0.86, 0.94, 1]),
+                href: '/gamification',
             },
             {
                 id: 'notices',
                 label: 'Unread Notices',
                 value: unreadAnnouncementCount,
-                chip: `${courses.length} courses`,
+                chip: `${courseCount} courses`,
                 icon: Bell,
-                stroke: '#0EA5E9',
-                gradId: 'stuSparkBlue',
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
-                series: buildSpark(unreadAnnouncementCount + 1, [0.8, 0.7, 0.9, 0.65, 0.75, 0.6, 0.8]),
+                href: '/announcements',
             },
         ],
         [
-            activeWorkspaces.length,
+            activeWorkspaceCount,
             pendingSubmissions,
             upcomingAssignments.length,
             streak,
             user.level,
             unreadAnnouncementCount,
-            courses.length,
+            courseCount,
         ]
     );
 
@@ -215,9 +209,9 @@ export default function StudentDashboard({
                     </div>
                 </div>
 
-                {/* Row 1 — V28 4 Sparkline KPI Bento Cards (Auto-Reflows Cleanly Beside Docked AI Sidebar) */}
+                {/* Dashboard summary */}
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(225px,1fr))] gap-4">
-                    {sparkCards.map((stat, idx) => {
+                    {summaryCards.map((stat, idx) => {
                         const Icon = stat.icon;
                         return (
                             <motion.div
@@ -243,26 +237,13 @@ export default function StudentDashboard({
                                         <p className="font-display text-3xl font-semibold tracking-tight text-vl-ink tabular-nums">
                                             {stat.value}
                                         </p>
-                                        <div className="h-11 w-24 shrink-0">
-                                            <ResponsiveContainer width="100%" height="100%">
-                                                <AreaChart data={stat.series}>
-                                                    <defs>
-                                                        <linearGradient id={stat.gradId} x1="0" y1="0" x2="0" y2="1">
-                                                            <stop offset="5%" stopColor={stat.stroke} stopOpacity={0.35} />
-                                                            <stop offset="95%" stopColor={stat.stroke} stopOpacity={0} />
-                                                        </linearGradient>
-                                                    </defs>
-                                                    <Area
-                                                        type="monotone"
-                                                        dataKey="v"
-                                                        stroke={stat.stroke}
-                                                        strokeWidth={2}
-                                                        fill={`url(#${stat.gradId})`}
-                                                        isAnimationActive={false}
-                                                    />
-                                                </AreaChart>
-                                            </ResponsiveContainer>
-                                        </div>
+                                        <Link
+                                            href={stat.href}
+                                            aria-label={`Open ${stat.label.toLowerCase()} details`}
+                                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vl-surface-raised text-vl-ink-secondary transition hover:bg-sky-500/15 hover:text-sky-500 focus-visible:ring-2 focus-visible:ring-sky-500"
+                                        >
+                                            <ArrowUpRight className="h-4 w-4" aria-hidden />
+                                        </Link>
                                     </div>
                                 </SpotlightSurface>
                             </motion.div>
@@ -300,7 +281,7 @@ export default function StudentDashboard({
                                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/20">
                                     <div
                                         className="h-full rounded-full bg-white transition-all duration-500"
-                                        style={{ width: `${Math.max(xpProgressPct, 8)}%` }}
+                                        style={{ width: `${xpProgressPct}%` }}
                                     />
                                 </div>
                             </div>
@@ -348,7 +329,7 @@ export default function StudentDashboard({
                                     prefetch="hover"
                                     className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-sky-500 px-4 py-1.5 text-xs font-semibold text-white hover:bg-sky-400 transition-colors"
                                 >
-                                    Provision Seat
+                                    Create workspace
                                 </Link>
                             </div>
                         ) : (
@@ -383,7 +364,7 @@ export default function StudentDashboard({
                         <div className="flex items-center justify-between">
                             <h3 className="font-display text-base font-semibold text-vl-ink">Lab Progress</h3>
                             <span className="rounded-full bg-vl-surface-raised px-2.5 py-0.5 font-mono text-[10px] text-vl-ink-muted tabular-nums">
-                                {gradedSubmissions.length} graded
+                                {gradedCount} graded
                             </span>
                         </div>
 
@@ -411,7 +392,7 @@ export default function StudentDashboard({
                             </ResponsiveContainer>
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                 <span className="font-display text-xl font-semibold text-vl-ink tabular-nums">
-                                    {courses.length}
+                                    {courseCount}
                                 </span>
                                 <span className="text-[10px] text-vl-ink-muted">Courses</span>
                             </div>
@@ -420,7 +401,7 @@ export default function StudentDashboard({
                         <div className="mt-2 flex justify-center gap-2 text-[11px]">
                             <span className="inline-flex items-center gap-1 rounded-full bg-vl-bg/75 px-2.5 py-0.5 text-vl-ink-secondary tabular-nums">
                                 <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
-                                Done: {gradedSubmissions.length}
+                                Done: {gradedCount}
                             </span>
                             <span className="inline-flex items-center gap-1 rounded-full bg-vl-bg/75 px-2.5 py-0.5 text-vl-ink-secondary tabular-nums">
                                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -517,7 +498,7 @@ export default function StudentDashboard({
                                 </span>
                             </div>
                             <div className="mt-4 space-y-2.5">
-                                {gradedSubmissions.length === 0 ? (
+                                {gradedCount === 0 ? (
                                     <p className="text-xs text-vl-ink-muted">No graded submissions yet.</p>
                                 ) : (
                                     gradedSubmissions.map((s) => (

@@ -65,7 +65,8 @@ class AdminController extends Controller
         }
 
         // ── 6-Month AI Operations Trend (SQLite & MySQL compatible) ─────
-        $sixMonthsStart = now()->subMonths(5)->startOfMonth();
+        $currentMonth = now()->startOfMonth();
+        $sixMonthsStart = $currentMonth->copy()->subMonths(5);
         $rawAiActions = AiActionsLog::where('created_at', '>=', $sixMonthsStart)
             ->get(['created_at'])
             ->groupBy(fn (AiActionsLog $log) => Carbon::parse($log->created_at)->format('Y-m'))
@@ -74,7 +75,7 @@ class AdminController extends Controller
         $aiLabels = [];
         $aiCounts = [];
         for ($m = 5; $m >= 0; $m--) {
-            $cursor = now()->subMonths($m);
+            $cursor = $currentMonth->copy()->subMonths($m);
             $key = $cursor->format('Y-m');
             $aiLabels[] = $cursor->format('M Y');
             $aiCounts[] = (int) ($rawAiActions[$key] ?? 0);

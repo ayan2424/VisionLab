@@ -103,16 +103,24 @@ export function buildWelcomeMessage(user: AuthUser): AiChatMessage {
     };
 }
 
+function readPreference(key: string): string | null {
+    try {
+        return window.localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
 export function PortalShellProvider({ children }: { children: React.ReactNode }) {
     const [aiOpen, setAiOpen] = useState(false);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
         if (typeof window === 'undefined') return true;
-        return window.localStorage.getItem('vl_sound_enabled') !== 'false';
+        return readPreference('vl_sound_enabled') !== 'false';
     });
     const [locale, setLocaleState] = useState<PortalLocaleCode>(() => {
         if (typeof window === 'undefined') return 'en';
-        const stored = window.localStorage.getItem('vl_locale') as PortalLocaleCode | null;
+        const stored = readPreference('vl_locale') as PortalLocaleCode | null;
         return PORTAL_LOCALES.some((l) => l.code === stored) ? (stored as PortalLocaleCode) : 'en';
     });
     const [aiMessages, setAiMessages] = useState<AiChatMessage[]>([]);

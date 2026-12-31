@@ -2,8 +2,6 @@ import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-    Area,
-    AreaChart,
     Cell,
     Pie,
     PieChart,
@@ -54,13 +52,9 @@ interface InstructorDashboardProps {
     recentSubmissions: RecentSubmission[];
     lateSubmissions: number;
     activeWorkspaceCount: number;
+    gradedCount: number;
     avgGrade: number | null;
     pendingPatches: number;
-}
-
-function makeSpark(base: number, pattern: number[]) {
-    const floor = Math.max(base, 3);
-    return pattern.map((m, idx) => ({ idx, v: Math.max(1, Math.round(floor * m)) }));
 }
 
 export default function InstructorDashboard({
@@ -70,28 +64,24 @@ export default function InstructorDashboard({
     recentSubmissions,
     lateSubmissions,
     activeWorkspaceCount,
+    gradedCount,
     avgGrade,
     pendingPatches,
 }: InstructorDashboardProps) {
     const { isDark } = useTheme();
     const [viewMode, setViewMode] = useState<'studio' | 'lab3d'>('studio');
 
-    const gradedCount = useMemo(
-        () => recentSubmissions.filter((s) => s.status === 'graded').length,
-        [recentSubmissions]
-    );
-
     const donutData = useMemo(() => {
         const rows = [
             { name: 'Graded', value: gradedCount, color: '#2DD4BF' },
-            { name: 'Pending', value: pendingGrading, color: '#38BDF8' },
+            { name: 'On time', value: pendingGrading - lateSubmissions, color: '#38BDF8' },
             { name: 'Late', value: lateSubmissions, color: '#FBBF24' },
         ];
         const total = rows.reduce((s, r) => s + r.value, 0);
         return total > 0 ? rows : [{ name: 'No Data', value: 1, color: '#334155' }];
     }, [gradedCount, pendingGrading, lateSubmissions]);
 
-    const sparkStats = useMemo(
+    const summaryCards = useMemo(
         () => [
             {
                 id: 'grading',
@@ -99,47 +89,39 @@ export default function InstructorDashboard({
                 value: pendingGrading,
                 chip: `${lateSubmissions} late`,
                 icon: CheckSquare,
-                stroke: '#FBBF24',
-                gradId: 'instSparkAmber',
                 chipTone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
                 iconTone: 'bg-amber-500/15 text-amber-500 dark:text-amber-300',
-                series: makeSpark(pendingGrading + 2, [0.85, 0.78, 0.92, 0.65, 0.72, 0.8, 0.75]),
+                href: '/submissions',
             },
             {
                 id: 'students',
-                label: 'Enrolled Students',
+                label: 'Course enrollments',
                 value: totalStudents,
                 chip: `${courses.length} courses`,
                 icon: Users,
-                stroke: '#38BDF8',
-                gradId: 'instSparkSky',
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
-                series: makeSpark(totalStudents, [0.7, 0.76, 0.82, 0.88, 0.94, 0.98, 1]),
+                href: '/courses',
             },
             {
                 id: 'containers',
-                label: 'Live Containers',
+                label: 'Running workspaces',
                 value: activeWorkspaceCount,
-                chip: 'Nix crun',
+                chip: 'Courses',
                 icon: Cpu,
-                stroke: '#2DD4BF',
-                gradId: 'instSparkTeal',
                 chipTone: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
                 iconTone: 'bg-teal-500/15 text-teal-500 dark:text-teal-300',
-                series: makeSpark(activeWorkspaceCount + 1, [0.6, 0.82, 0.7, 0.95, 0.88, 0.92, 1]),
+                href: '/courses',
             },
             {
                 id: 'patches',
                 label: 'Pending AI Patches',
                 value: pendingPatches,
-                chip: 'HITL gate',
+                chip: 'Review',
                 icon: ShieldAlert,
-                stroke: '#0EA5E9',
-                gradId: 'instSparkBlue',
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
-                series: makeSpark(pendingPatches + 1, [0.95, 0.72, 0.86, 0.64, 0.78, 0.7, 0.8]),
+                href: '/courses',
             },
         ],
         [pendingGrading, lateSubmissions, totalStudents, courses.length, activeWorkspaceCount, pendingPatches]
@@ -156,22 +138,22 @@ export default function InstructorDashboard({
     return (
         <PortalLayout title="Faculty Dashboard" pageTitle="Faculty Studio">
             <div className="space-y-6">
-                {/* Header + Full-Pill Bento Studio / 3D Live Classroom Switcher */}
+                {/* Header + Full-Pill Overview / 3D demo switcher */}
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                     <div className="space-y-1">
                         <h2 className="font-display text-2xl font-semibold tracking-[-0.028em] text-vl-ink sm:text-3xl">
                             Instruction &amp; Grading Studio
                         </h2>
                         <p className="text-sm text-vl-ink-secondary">
-                            Monitor active lab containers, inspect live classroom seats in 3D, and review VisionGuard submissions.
+                            Review student submissions, track active workspaces and manage your courses.
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
                         <div className="inline-flex items-center gap-1 rounded-full bg-vl-surface/90 p-1.5 ring-1 ring-inset ring-vl-border/15">
                             {[
-                                { id: 'studio' as const, label: 'Bento Studio', icon: LayoutGrid },
-                                { id: 'lab3d' as const, label: '3D Classroom', icon: Box },
+                                { id: 'studio' as const, label: 'Overview', icon: LayoutGrid },
+                                { id: 'lab3d' as const, label: '3D demo', icon: Box },
                             ].map((tab) => {
                                 const Icon = tab.icon;
                                 const active = viewMode === tab.id;
@@ -218,7 +200,7 @@ export default function InstructorDashboard({
                             <Suspense
                                 fallback={
                                     <div className="flex h-[560px] items-center justify-center rounded-xl bg-vl-surface text-sm text-vl-ink-muted">
-                                        Loading Interactive 3D Classroom Telemetry...
+                                        Loading sample classroom…
                                     </div>
                                 }
                             >
@@ -234,9 +216,9 @@ export default function InstructorDashboard({
                             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                             className="space-y-6"
                         >
-                            {/* Row 1 — V28 4 Sparkline KPI Bento Cards (Auto-Reflows Cleanly Beside Docked AI Sidebar) */}
+                            {/* Dashboard summary */}
                             <div className="grid grid-cols-[repeat(auto-fit,minmax(225px,1fr))] gap-4">
-                                {sparkStats.map((stat, idx) => {
+                                {summaryCards.map((stat, idx) => {
                                     const Icon = stat.icon;
                                     return (
                                         <motion.div
@@ -262,26 +244,13 @@ export default function InstructorDashboard({
                                                     <p className="font-display text-3xl font-semibold tracking-tight text-vl-ink tabular-nums">
                                                         {stat.value}
                                                     </p>
-                                                    <div className="h-11 w-24 shrink-0">
-                                                        <ResponsiveContainer width="100%" height="100%">
-                                                            <AreaChart data={stat.series}>
-                                                                <defs>
-                                                                    <linearGradient id={stat.gradId} x1="0" y1="0" x2="0" y2="1">
-                                                                        <stop offset="5%" stopColor={stat.stroke} stopOpacity={0.35} />
-                                                                        <stop offset="95%" stopColor={stat.stroke} stopOpacity={0} />
-                                                                    </linearGradient>
-                                                                </defs>
-                                                                <Area
-                                                                    type="monotone"
-                                                                    dataKey="v"
-                                                                    stroke={stat.stroke}
-                                                                    strokeWidth={2}
-                                                                    fill={`url(#${stat.gradId})`}
-                                                                    isAnimationActive={false}
-                                                                />
-                                                            </AreaChart>
-                                                        </ResponsiveContainer>
-                                                    </div>
+                                                    <Link
+                                                        href={stat.href}
+                                                        aria-label={`${stat.id === 'grading' ? 'Open grading queue' : 'View courses'}`}
+                                                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vl-surface-raised text-vl-ink-secondary transition hover:bg-sky-500/15 hover:text-sky-500 focus-visible:ring-2 focus-visible:ring-sky-500"
+                                                    >
+                                                        <ArrowUpRight className="h-4 w-4" aria-hidden />
+                                                    </Link>
                                                 </div>
                                             </SpotlightSurface>
                                         </motion.div>
@@ -304,7 +273,7 @@ export default function InstructorDashboard({
                                                 {courses.length} active course section{courses.length === 1 ? '' : 's'}
                                             </h3>
                                             <p className="mt-2 text-xs leading-relaxed text-sky-100/90">
-                                                Launch deterministic Nix profiles, open live student workspaces, and inspect exam sessions in real time.
+                                                Review the grading queue or open a course below to manage its assignments and roster.
                                             </p>
                                         </div>
 
@@ -322,7 +291,7 @@ export default function InstructorDashboard({
                                                 className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white hover:bg-white/25 transition-colors"
                                             >
                                                 <Box className="h-3.5 w-3.5" />
-                                                3D Classroom View
+                                                3D demo
                                             </button>
                                         </div>
                                     </div>
@@ -355,7 +324,7 @@ export default function InstructorDashboard({
                                         </div>
 
                                         <p className="text-xs text-slate-400">
-                                            VisionGuard records keystroke cadence and approved AI diffs alongside each submission.
+                                            The average uses points earned across all graded work divided by total available points.
                                         </p>
                                     </div>
                                 </div>
@@ -402,7 +371,7 @@ export default function InstructorDashboard({
                                     <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px]">
                                         {[
                                             { label: 'Graded', val: gradedCount, dot: 'bg-teal-400' },
-                                            { label: 'Pending', val: pendingGrading, dot: 'bg-sky-400' },
+                                            { label: 'On time', val: pendingGrading - lateSubmissions, dot: 'bg-sky-400' },
                                             { label: 'Late', val: lateSubmissions, dot: 'bg-amber-400' },
                                         ].map((item) => (
                                             <span

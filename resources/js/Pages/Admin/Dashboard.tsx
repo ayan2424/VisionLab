@@ -61,14 +61,6 @@ interface AdminDashboardProps {
     aiActionsTrend: { labels: string[]; counts: number[] };
 }
 
-function buildSparkline(base: number, pattern: number[]) {
-    const floor = Math.max(base, 4);
-    return pattern.map((factor, i) => ({
-        idx: i,
-        v: Math.max(1, Math.round(floor * factor)),
-    }));
-}
-
 export default function AdminDashboard({
     stats,
     recentUsers,
@@ -129,7 +121,7 @@ export default function AdminDashboard({
         return total > 0 ? rows : [{ name: 'Empty', value: 1, color: '#334155' }];
     }, [stats.total_students, stats.total_instructors, stats.total_admins]);
 
-    const sparkCards = useMemo(
+    const summaryCards = useMemo(
         () => [
             {
                 id: 'users',
@@ -138,24 +130,20 @@ export default function AdminDashboard({
                 chip: `${stats.total_students} students`,
                 sub: `${stats.total_instructors} faculty · ${stats.suspended_users} suspended`,
                 icon: Users,
-                stroke: '#38BDF8',
-                gradId: 'admSparkSky',
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
-                series: buildSparkline(stats.total_users, [0.72, 0.78, 0.81, 0.86, 0.92, 0.96, 1]),
+                href: '/admin/users',
             },
             {
                 id: 'containers',
                 label: 'Active Containers',
                 value: stats.active_workspaces,
                 chip: `${stats.total_workspaces} total`,
-                sub: `${stats.extensions_active}/${stats.extensions_total} VSIX verified`,
+                sub: `${stats.extensions_active}/${stats.extensions_total} extensions enabled`,
                 icon: Cpu,
-                stroke: '#2DD4BF',
-                gradId: 'admSparkTeal',
                 chipTone: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
                 iconTone: 'bg-teal-500/15 text-teal-500 dark:text-teal-300',
-                series: buildSparkline(stats.active_workspaces, [0.55, 0.74, 0.68, 0.91, 0.84, 0.95, 1]),
+                href: '/admin/workspaces',
             },
             {
                 id: 'patches',
@@ -164,11 +152,9 @@ export default function AdminDashboard({
                 chip: `${stats.ai_actions_today} today`,
                 sub: `${stats.ai_patches_total} audited patches total`,
                 icon: GitPullRequestDraft,
-                stroke: '#FBBF24',
-                gradId: 'admSparkAmber',
                 chipTone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
                 iconTone: 'bg-amber-500/15 text-amber-500 dark:text-amber-300',
-                series: buildSparkline(stats.ai_patches_pending + 2, [0.9, 0.7, 0.82, 0.64, 0.75, 0.68, 0.8]),
+                href: '/admin/analytics',
             },
             {
                 id: 'courses',
@@ -177,11 +163,9 @@ export default function AdminDashboard({
                 chip: `${stats.graded_today} graded`,
                 sub: `${stats.pending_grading} submissions awaiting grade`,
                 icon: BookOpen,
-                stroke: '#0EA5E9',
-                gradId: 'admSparkBlue',
                 chipTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
                 iconTone: 'bg-sky-500/15 text-sky-500 dark:text-sky-300',
-                series: buildSparkline(stats.active_courses, [0.65, 0.72, 0.72, 0.85, 0.9, 0.94, 1]),
+                href: '/courses',
             },
         ],
         [stats]
@@ -206,21 +190,21 @@ export default function AdminDashboard({
     return (
         <PortalLayout title="Admin Command Center" pageTitle="Command Center" adminMode>
             <div className="space-y-6">
-                {/* Header & Full-Pill View Switcher (Bento Overview vs 3D Live Lab Floor) */}
+                {/* Header & Full-Pill View Switcher (Overview vs 3D lab demo) */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                     <div className="space-y-1">
                         <h2 className="font-display text-2xl font-semibold tracking-[-0.028em] text-vl-ink sm:text-3xl">
                             Campus Operations &amp; Telemetry
                         </h2>
                         <p className="text-sm text-vl-ink-secondary">
-                            Inspect live cluster health, container fleet density, audited AI operations, and spatial lab seats.
+                            Check service status, review account activity and manage running workspaces.
                         </p>
                     </div>
 
                     <div className="inline-flex w-fit items-center gap-1 rounded-full bg-vl-surface/90 p-1.5 ring-1 ring-inset ring-vl-border/15 shadow-sm">
                         {[
-                            { id: 'bento' as const, label: 'Bento Overview', icon: LayoutGrid },
-                            { id: 'lab3d' as const, label: '3D Live Lab Floor', icon: Box },
+                            { id: 'bento' as const, label: 'Overview', icon: LayoutGrid },
+                            { id: 'lab3d' as const, label: '3D lab demo', icon: Box },
                         ].map((tab) => {
                             const Icon = tab.icon;
                             const active = viewMode === tab.id;
@@ -257,7 +241,7 @@ export default function AdminDashboard({
                                 <Activity className="h-4 w-4" />
                             </span>
                             <span className="font-display text-sm font-semibold text-vl-ink">
-                                Live Cluster Telemetry
+                                Service checks
                             </span>
                             {!healthLoading && healthChecks && (
                                 <StatusPill tone={allHealthy ? 'teal' : 'amber'} pulse={allHealthy}>
@@ -306,7 +290,7 @@ export default function AdminDashboard({
                             <Suspense
                                 fallback={
                                     <div className="flex h-[580px] items-center justify-center rounded-xl bg-vl-surface text-sm text-vl-ink-muted">
-                                        Initializing Interactive 3D Lab Floor...
+                                        Loading sample classroom…
                                     </div>
                                 }
                             >
@@ -322,9 +306,9 @@ export default function AdminDashboard({
                             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                             className="space-y-6"
                         >
-                            {/* Row 1 — V28 4 Sparkline KPI Bento Cards (Auto-Reflows Cleanly Beside Docked AI Sidebar) */}
+                            {/* Dashboard summary */}
                             <div className="grid grid-cols-[repeat(auto-fit,minmax(225px,1fr))] gap-4">
-                                {sparkCards.map((kpi, idx) => {
+                                {summaryCards.map((kpi, idx) => {
                                     const Icon = kpi.icon;
                                     return (
                                         <motion.div
@@ -354,26 +338,13 @@ export default function AdminDashboard({
                                                         <p className="mt-1 text-[11px] text-vl-ink-muted">{kpi.sub}</p>
                                                     </div>
 
-                                                    <div className="h-12 w-24 shrink-0">
-                                                        <ResponsiveContainer width="100%" height="100%">
-                                                            <AreaChart data={kpi.series}>
-                                                                <defs>
-                                                                    <linearGradient id={kpi.gradId} x1="0" y1="0" x2="0" y2="1">
-                                                                        <stop offset="5%" stopColor={kpi.stroke} stopOpacity={0.35} />
-                                                                        <stop offset="95%" stopColor={kpi.stroke} stopOpacity={0} />
-                                                                    </linearGradient>
-                                                                </defs>
-                                                                <Area
-                                                                    type="monotone"
-                                                                    dataKey="v"
-                                                                    stroke={kpi.stroke}
-                                                                    strokeWidth={2}
-                                                                    fill={`url(#${kpi.gradId})`}
-                                                                    isAnimationActive={false}
-                                                                />
-                                                            </AreaChart>
-                                                        </ResponsiveContainer>
-                                                    </div>
+                                                    <Link
+                                                        href={kpi.href}
+                                                        aria-label={`Open ${kpi.label.toLowerCase()} details`}
+                                                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vl-surface-raised text-vl-ink-secondary transition hover:bg-sky-500/15 hover:text-sky-500 focus-visible:ring-2 focus-visible:ring-sky-500"
+                                                    >
+                                                        <ArrowUpRight className="h-4 w-4" aria-hidden />
+                                                    </Link>
                                                 </div>
                                             </SpotlightSurface>
                                         </motion.div>
@@ -396,7 +367,7 @@ export default function AdminDashboard({
                                                     CONTAINER FLEET ENGINE
                                                 </p>
                                                 <h3 className="mt-1 font-display text-2xl font-semibold tracking-tight">
-                                                    {stats.active_workspaces} live seats running
+                                                    {stats.active_workspaces} running workspaces
                                                 </h3>
                                             </div>
                                             <span className="rounded-full bg-white/20 px-3 py-1 font-mono text-xs font-semibold tabular-nums backdrop-blur-md">
@@ -408,7 +379,7 @@ export default function AdminDashboard({
                                             <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/20">
                                                 <div
                                                     className="h-full rounded-full bg-white transition-all duration-500"
-                                                    style={{ width: `${Math.max(fleetUtilization, 8)}%` }}
+                                                    style={{ width: `${fleetUtilization}%` }}
                                                 />
                                             </div>
                                             <div className="flex items-center justify-between text-xs text-sky-100/90 tabular-nums">
@@ -432,7 +403,7 @@ export default function AdminDashboard({
                                                 className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/25 transition-colors"
                                             >
                                                 <Box className="h-3.5 w-3.5" />
-                                                Open 3D Lab Floor
+                                                Open 3D demo
                                             </button>
                                         </div>
                                     </div>
@@ -471,7 +442,7 @@ export default function AdminDashboard({
                                         </div>
 
                                         <div className="flex items-center justify-between text-xs">
-                                            <span className="text-slate-400">Direct agent write policy: HTTP 403</span>
+                                            <span className="text-slate-400">Review recorded AI actions</span>
                                             <Link
                                                 href="/admin/audits"
                                                 className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3.5 py-1.5 font-medium text-white hover:bg-white/15 transition-colors"
@@ -547,7 +518,7 @@ export default function AdminDashboard({
                                             <h3 className="font-display text-base font-semibold text-vl-ink">
                                                 7-Day Account Provisioning
                                             </h3>
-                                            <p className="text-xs text-vl-ink-muted">Live institutional onboarding velocity</p>
+                                            <p className="text-xs text-vl-ink-muted">Accounts created each day</p>
                                         </div>
                                         <span className="rounded-full bg-sky-500/15 px-3 py-1 font-mono text-[11px] text-sky-500 dark:text-sky-300">
                                             Last 7 Days
@@ -584,7 +555,7 @@ export default function AdminDashboard({
                                             <h3 className="font-display text-base font-semibold text-vl-ink">
                                                 6-Month Audited AI Operations
                                             </h3>
-                                            <p className="text-xs text-vl-ink-muted">Capsule breakdown of logged patch events</p>
+                                            <p className="text-xs text-vl-ink-muted">Recorded AI actions by month</p>
                                         </div>
                                         <span className="rounded-full bg-teal-500/15 px-3 py-1 font-mono text-[11px] text-teal-600 dark:text-teal-300">
                                             6 Months

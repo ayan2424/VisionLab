@@ -68,7 +68,7 @@ export default function ProfileIndex({
                     <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-white/20">
                         <div
                             className="h-full rounded-full bg-white"
-                            style={{ width: `${Math.max(Math.round(progressPercent), 6)}%` }}
+                            style={{ width: `${Math.round(progressPercent)}%` }}
                         />
                     </div>
                 </div>

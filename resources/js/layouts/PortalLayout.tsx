@@ -241,7 +241,7 @@ export function PortalLayout({
                 matchPrefix: '/announcements',
                 badge: unreadCount > 0 ? unreadCount : undefined,
             },
-            { label: 'Progress', href: '/progress', icon: TrendingUp },
+            ...(user.role === 'student' ? [{ label: 'Progress', href: '/progress', icon: TrendingUp }] : []),
             { label: 'Achievements', href: '/gamification', icon: Award },
             { label: 'Profile', href: '/profile', icon: User, matchPrefix: '/profile' },
         ];

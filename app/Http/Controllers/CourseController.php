@@ -151,7 +151,7 @@ class CourseController extends Controller
                                              ->whereNotIn('id', $enrolledIds)
                                              ->get(['id', 'name', 'student_id']);
 
-        $courseExtensionIds = $course->extensions()->pluck('extensions.id')->toArray();
+        $courseExtensionIds = $course->extensions()->pluck('extension_id')->toArray();
         return Inertia::render('Courses/Roster', compact('course', 'enrollments', 'extensions', 'availableStudents', 'courseExtensionIds'));
     }
 }
