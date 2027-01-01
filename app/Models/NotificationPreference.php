@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class NotificationPreference extends Model
 {
     protected $fillable = [
-        'user_id', 'channel_prefs', 'event_prefs',
+        'user_id', 'timezone', 'channel_prefs', 'event_prefs',
         'quiet_hours_start', 'quiet_hours_end',
     ];
 
@@ -56,16 +56,16 @@ class NotificationPreference extends Model
             return false;
         }
 
-        $now   = now()->format('H:i');
-        $start = $this->quiet_hours_start;
-        $end   = $this->quiet_hours_end;
+        $now   = now($this->timezone ?? config('app.timezone'))->format('H:i');
+        $start = substr($this->quiet_hours_start, 0, 5);
+        $end   = substr($this->quiet_hours_end, 0, 5);
 
         // Handle overnight quiet hours (e.g., 22:00–07:00)
         if ($start > $end) {
-            return $now >= $start || $now <= $end;
+            return $now >= $start || $now < $end;
         }
 
-        return $now >= $start && $now <= $end;
+        return $now >= $start && $now < $end;
     }
 
     /**

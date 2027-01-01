@@ -170,6 +170,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     // ── Profile ────────────────────────────────────────────────────────
+    Route::put('/profile/reminders', [ProfileController::class, 'reminders']);
     Route::post('/profile/revoke', [\App\Http\Controllers\Auth\AccountSecurityController::class, 'revoke'])->middleware('throttle:5,1');
     Route::post('/profile/mfa/{action}', [\App\Http\Controllers\Auth\AccountSecurityController::class, 'mfa'])
         ->whereIn('action', ['start', 'confirm', 'disable'])->middleware('throttle:6,1');

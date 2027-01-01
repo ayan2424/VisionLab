@@ -134,9 +134,9 @@ export default function StudentDashboard({
             },
             {
                 id: 'pending',
-                label: 'Lab drafts',
+                label: 'Open assignments',
                 value: pendingSubmissions,
-                chip: `${upcomingAssignments.length} upcoming`,
+                chip: `${upcomingAssignments.length} shown`,
                 icon: Calendar,
                 chipTone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
                 iconTone: 'bg-amber-500/15 text-amber-500 dark:text-amber-300',
@@ -144,7 +144,7 @@ export default function StudentDashboard({
             },
             {
                 id: 'streak',
-                label: 'Daily Streak',
+                label: 'Login streak',
                 value: `${streak}d`,
                 chip: `Lvl ${user.level}`,
                 icon: Flame,
@@ -283,7 +283,7 @@ export default function StudentDashboard({
                                 </div>
                                 <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 font-mono text-xs font-semibold tabular-nums backdrop-blur-md">
                                     <Flame className="h-3.5 w-3.5" />
-                                    {streak}d streak
+                                    {streak}d login streak
                                 </span>
                             </div>
 
@@ -419,7 +419,7 @@ export default function StudentDashboard({
                             </span>
                             <span className="inline-flex items-center gap-1 rounded-full bg-vl-bg/75 px-2.5 py-0.5 text-vl-ink-secondary tabular-nums">
                                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                                Due: {pendingSubmissions}
+                                Open: {pendingSubmissions}
                             </span>
                         </div>
                     </SpotlightSurface>
@@ -477,7 +477,7 @@ export default function StudentDashboard({
                         <SpotlightSurface accent="amber" className="!rounded-2xl p-6">
                             <div className="flex items-center justify-between">
                                 <h3 className="font-display text-base font-semibold text-vl-ink">Upcoming Deadlines</h3>
-                                <StatusPill tone="amber">{upcomingAssignments.length} open</StatusPill>
+                                <StatusPill tone="amber">{pendingSubmissions} open</StatusPill>
                             </div>
                             <div className="mt-4 space-y-2.5">
                                 {upcomingAssignments.length === 0 ? (

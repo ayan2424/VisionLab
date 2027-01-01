@@ -73,7 +73,18 @@ class ProfileController extends Controller
         if ($request->session()->has('impersonator_id')) {
             $pending = null;
         }
+        $prefs = $request->user()->notificationPreference;
         return Inertia::render('Profile/Edit', [
+            'reminders' => [
+                'enabled' => $prefs?->isEventEnabled('assignment_due') ?? true,
+                'streak' => (bool) ($prefs?->event_prefs['login_streak'] ?? false),
+                'email' => $prefs?->isChannelEnabled('mail') ?? true,
+                'push' => $prefs?->isChannelEnabled('push') ?? true,
+                'timezone' => $prefs?->timezone ?? config('app.timezone'),
+                'start' => substr((string) $prefs?->quiet_hours_start, 0, 5),
+                'end' => substr((string) $prefs?->quiet_hours_end, 0, 5),
+            ],
+            'timezones' => timezone_identifiers_list(),
             'mfa' => [
                 'enabled' => (bool) $request->user()->mfa_secret,
                 'setup' => $pending && $pending['id'] === $request->user()->id && $pending['expires'] > now()->timestamp ? $pending['secret'] : null,
@@ -86,6 +97,29 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
+    public function reminders(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'timezone' => 'required|timezone',
+            'enabled' => 'required|boolean',
+            'email' => 'required|boolean',
+            'push' => 'required|boolean',
+            'streak' => 'required|boolean',
+            'start' => 'nullable|required_with:end|date_format:H:i',
+            'end' => 'nullable|required_with:start|date_format:H:i',
+        ]);
+        $prefs = \App\Models\NotificationPreference::forUser($request->user()->id);
+        $prefs->update([
+            'timezone' => $data['timezone'],
+            'event_prefs' => array_merge($prefs->event_prefs ?? [], ['assignment_due' => $data['enabled'], 'login_streak' => $data['streak']]),
+            'channel_prefs' => array_merge($prefs->channel_prefs ?? [], ['mail' => $data['email'], 'push' => $data['push']]),
+            'quiet_hours_start' => $data['start'] ?? null,
+            'quiet_hours_end' => $data['end'] ?? null,
+        ]);
+
+        return back()->with('success', 'Reminder preferences saved.');
+    }
+
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
         $request->user()->fill($request->validated());

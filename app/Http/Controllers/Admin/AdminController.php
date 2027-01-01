@@ -27,8 +27,8 @@ class AdminController extends Controller
             'suspended_users'   => User::where('status', 'suspended')->count(),
             'total_courses'     => Course::count(),
             'active_courses'    => Course::where('is_active', true)->count(),
-            'total_submissions' => Submission::count(),
-            'pending_grading'   => Submission::whereIn('status', ['submitted', 'late'])->count(),
+            'total_submissions' => Submission::whereNotNull('submitted_at')->count(),
+            'pending_grading'   => Submission::awaitingGrade()->count(),
             'graded_today'      => Submission::where('status', 'graded')
                 ->whereDate('updated_at', today())->count(),
         ];

@@ -251,7 +251,7 @@ class SubmissionController extends Controller
         }
 
         if ($statusFilter === 'pending') {
-            $query->whereIn('status', ['submitted', 'late']);
+            $query->awaitingGrade();
         } elseif ($statusFilter === 'graded') {
             $query->where('status', 'graded');
         } else {
@@ -287,7 +287,7 @@ class SubmissionController extends Controller
             $statsBase->whereHas('assignment', fn ($q) => $q->where('course_id', $courseFilter));
         }
         $stats = [
-            'pending' => (clone $statsBase)->whereIn('status', ['submitted', 'late'])->count(),
+            'pending' => (clone $statsBase)->awaitingGrade()->count(),
             'late'    => (clone $statsBase)->where('status', 'late')->count(),
             'graded'  => (clone $statsBase)->where('status', 'graded')->count(),
             'total'   => (clone $statsBase)->whereIn('status', ['submitted', 'late', 'graded'])->count(),
@@ -300,7 +300,7 @@ class SubmissionController extends Controller
             ->join('assignments', 'assignments.id', '=', 'submissions.assignment_id')
             ->join('courses', 'courses.id', '=', 'assignments.course_id')
             ->when($user->isInstructor(), fn ($q) => $q->where('courses.instructor_id', $user->id))
-            ->whereNotNull('submissions.submitted_at')->whereIn('submissions.status', ['submitted', 'late'])
+            ->awaitingGrade()
             ->groupBy('assignments.course_id')
             ->pluck('cnt', 'course_id')
             ->toArray();

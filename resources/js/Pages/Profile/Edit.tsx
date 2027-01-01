@@ -5,6 +5,8 @@ import { PortalLayout } from '@/layouts/PortalLayout';
 import { SpotlightSurface } from '@/components/ui/Primitives';
 
 interface ProfileEditProps {
+    reminders: { enabled: boolean; email: boolean; push: boolean; streak: boolean; timezone: string; start: string; end: string };
+    timezones: string[];
     mfa: { enabled: boolean; setup: string | null; backup: string | null };
     user: {
         id: number;
@@ -15,7 +17,8 @@ interface ProfileEditProps {
     };
 }
 
-export default function ProfileEdit({ user, mfa }: ProfileEditProps) {
+export default function ProfileEdit({ user, mfa, reminders, timezones }: ProfileEditProps) {
+    const prefs = useForm(reminders);
     const security = useForm({ current_password: '', code: '' });
     const secure = (url: string) => security.post(url, {
         preserveScroll: true,
@@ -70,6 +73,29 @@ export default function ProfileEdit({ user, mfa }: ProfileEditProps) {
                         <button className="vl-btn-secondary" disabled={security.processing} onClick={() => secure('/profile/revoke')}>Sign out everywhere and revoke tokens</button>
                     </div>
                 </SpotlightSurface>
+                {user.role === 'student' && <SpotlightSurface className="space-y-4 p-6">
+                    <h2 className="font-display text-lg font-semibold">Reminders</h2>
+                    <p className="text-sm text-vl-ink-secondary">Get a reminder in the 24 hours before a deadline. Push notifications require browser permission.</p>
+                    <form className="space-y-4" onSubmit={e => { e.preventDefault(); prefs.put('/profile/reminders', { preserveScroll: true }); }}>
+                        <div className="grid gap-x-4 sm:grid-cols-2">
+                            {([['enabled', 'Assignment deadlines'], ['streak', 'Login streak reminders'], ['email', 'Deadline emails'], ['push', 'Browser reminders']] as const).map(([key, label]) =>
+                                <label key={key} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={prefs.data[key]} onChange={e => prefs.setData(key, e.target.checked)} />{label}</label>)}
+                        </div>
+                        <label className="block text-sm">Time zone
+                            <select className="vl-input mt-2 w-full" value={prefs.data.timezone} onChange={e => prefs.setData('timezone', e.target.value)}>
+                                {timezones.map(zone => <option key={zone}>{zone}</option>)}
+                            </select>
+                        </label>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {(['start', 'end'] as const).map(key => <label key={key} className="block text-sm">Quiet hours {key}
+                                <input className="vl-input mt-2 w-full" type="time" value={prefs.data[key]} onChange={e => prefs.setData(key, e.target.value)} />
+                            </label>)}
+                        </div>
+                        {Object.values(prefs.errors).map(error => <p key={error} role="alert" className="text-sm text-rose-500">{error}</p>)}
+                        <button className="vl-btn-secondary" disabled={prefs.processing}>Save reminders</button>
+                        {prefs.recentlySuccessful && <p role="status">Reminders saved</p>}
+                    </form>
+                </SpotlightSurface>}
                 {/* Profile Details */}
                 <SpotlightSurface accent="sky" className="!rounded-2xl p-7 space-y-5">
                     <div className="flex items-center gap-3">

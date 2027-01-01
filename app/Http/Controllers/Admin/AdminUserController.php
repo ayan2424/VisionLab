@@ -192,12 +192,17 @@ class AdminUserController extends Controller
     {
         $data = [
             'profile' => $user->only(['id', 'name', 'email', 'role', 'status', 'created_at']),
-            'courses' => $user->enrollments()->with('course')->get()->map->course->only(['id', 'name', 'slug']),
+            'courses' => $user->enrollments()->with('course:id,title,slug')->get()
+                ->map(fn ($enrollment) => $enrollment->course->only(['id', 'title', 'slug']) + ['status' => $enrollment->status]),
             'workspaces' => $user->workspaces()->select('id', 'name', 'slug', 'created_at')->get(),
             'submissions' => \App\Models\Submission::where('student_id', $user->id)->get(),
         ];
 
+        $data['totals'] = collect($data)->except('profile')->map(fn ($rows) => count($rows));
+        \App\Services\AuditService::log('user.exported', 'User', $user->id, newState: $data['totals']->all());
+
         return response()->json($data, 200, [
+            'Cache-Control' => 'private, no-store',
             'Content-Disposition' => 'attachment; filename="gdpr_export_' . $user->id . '.json"'
         ]);
     }

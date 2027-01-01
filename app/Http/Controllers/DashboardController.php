@@ -41,15 +41,14 @@ class DashboardController extends Controller
         $courseCount = $enrolled->count();
         $courses = $enrolled->with('instructor')->withCount('students')->latest()->take(6)->get();
 
-        // Upcoming deadlines across all enrolled courses
-        $upcomingAssignments = Assignment::whereHas('course.enrollments', function ($q) use ($user) {
-            $q->where('student_id', $user->id)->where('status', 'active');
-        })
-        ->where('due_date', '>', now())
-        ->orderBy('due_date')
-        ->take(5)
-        ->with('course')
-        ->get();
+        // Start from assigned work so unopened tasks count before a draft exists.
+        $open = Assignment::whereHas('course', fn ($q) => $q->where('is_active', true)
+            ->whereHas('enrollments', fn ($e) => $e->active()->where('student_id', $user->id)))
+            ->whereDoesntHave('submissions', fn ($q) => $q->where('student_id', $user->id)
+                ->whereNotNull('submitted_at'));
+        $pendingSubmissions = (clone $open)->count();
+        $upcomingAssignments = $open->where('due_date', '>', now())
+            ->orderBy('due_date')->orderBy('id')->take(5)->with('course:id,title,slug')->get();
 
         // Recent announcements with unread indicator
         $recentAnnouncements = Announcement::whereHas('course.enrollments', function ($q) use ($user) {
@@ -70,10 +69,6 @@ class DashboardController extends Controller
         })->count();
 
         // Submission stats
-        $pendingSubmissions = Submission::where('student_id', $user->id)
-                                        ->whereIn('status', ['in_progress', 'not_started'])
-                                        ->count();
-
         $graded = Submission::where('student_id', $user->id)->where('status', 'graded');
         $gradedCount = $graded->count();
         $gradedSubmissions = $graded
@@ -121,19 +116,19 @@ class DashboardController extends Controller
         // Pending grading count (submitted + late)
         $pendingGrading = Submission::whereHas('assignment.course', function ($q) use ($user) {
             $q->where('instructor_id', $user->id);
-        })->whereIn('status', ['submitted', 'late'])->count();
+        })->awaitingGrade()->count();
 
         $totalStudents = $courses->sum('students_count');
 
         // Recent submissions awaiting review
         $recentSubmissions = Submission::whereHas('assignment.course', function ($q) use ($user) {
             $q->where('instructor_id', $user->id);
-        })->with(['student', 'assignment.course'])->latest()->take(10)->get();
+        })->awaitingGrade()->with(['student:id,name,student_id', 'assignment.course'])->latest('submitted_at')->take(10)->get();
 
         // Late submission count
         $lateSubmissions = Submission::whereHas('assignment.course', function ($q) use ($user) {
             $q->where('instructor_id', $user->id);
-        })->where('status', 'late')->count();
+        })->awaitingGrade()->where('status', 'late')->count();
 
         // Active workspaces in instructor's courses
         $activeWorkspaceCount = Workspace::whereHas('course', function ($q) use ($user) {

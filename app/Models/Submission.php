@@ -27,6 +27,12 @@ class Submission extends Model
         'submitted_files' => 'array',
     ];
 
+    public function scopeAwaitingGrade(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereNotNull('submissions.submitted_at')
+            ->whereIn('submissions.status', ['submitted', 'late']);
+    }
+
     public function assignment(): BelongsTo
     {
         return $this->belongsTo(Assignment::class);

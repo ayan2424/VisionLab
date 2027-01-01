@@ -1,54 +1,41 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use App\Models\Assignment;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use NotificationChannels\WebPush\WebPushChannel;
+use NotificationChannels\WebPush\WebPushMessage;
 
 class AssignmentDueReminderNotification extends Notification
 {
-    use Queueable;
+    public function __construct(private Assignment $assignment, private string $channel = 'mail') {}
 
-    /**
-     * Create a new notification instance.
-     */
-    public function __construct()
-    {
-        //
-    }
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return [$this->channel === 'push' ? WebPushChannel::class : 'mail'];
     }
 
-    /**
-     * Get the mail representation of the notification.
-     */
+    private function message(object $notifiable): string
+    {
+        $date = $this->assignment->due_date->copy()->setTimezone($notifiable->notificationPreference?->timezone ?? config('app.timezone'));
+
+        return $this->assignment->title.' is due '.$date->format('D, M j, Y H:i T').'.';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
-                    ->line('The introduction to the notification.')
-                    ->action('Notification Action', url('/'))
-                    ->line('Thank you for using our application!');
+        return (new MailMessage)->subject('Assignment due soon')
+            ->line($this->message($notifiable))
+            ->action('Open assignment', route('assignments.show', $this->assignment));
     }
 
-    /**
-     * Get the array representation of the notification.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(object $notifiable): array
+    public function toWebPush(object $notifiable): WebPushMessage
     {
-        return [
-            //
-        ];
+        return (new WebPushMessage)->title('Assignment due soon')->body($this->message($notifiable))
+            ->data(['url' => route('assignments.show', $this->assignment, false)]);
     }
 }

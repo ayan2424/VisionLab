@@ -9,7 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('submissions:check-late')->hourly();
-Schedule::command('assignments:due-reminders')->everySixHours();
+Schedule::command('assignments:due-reminders')->everyFifteenMinutes()->withoutOverlapping(30);
 Schedule::command('workspaces:stale-heartbeat')->everyFiveMinutes();
 Schedule::command('workspaces:cleanup')->daily();
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('dashboard_observations')
@@ -17,13 +17,22 @@ Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('dashboard_observa
 
 Schedule::command('daily:update-streaks')->dailyAt('00:00');
 
-// Scheduled Push Notifications Reminder
 Schedule::call(function () {
-    $students = \App\Models\User::where('role', 'student')->whereHas('pushSubscriptions')->get();
-    foreach($students as $student) {
-        $student->notify(new \App\Notifications\ScheduledReminderNotification('Don\'t forget to check your pending assignments and keep up your daily streak!'));
+    $students = \App\Models\User::where('role', 'student')->where('status', 'active')
+        ->whereNotNull('email_verified_at')->where('current_streak', '>', 0)
+        ->whereHas('notificationPreference', fn ($q) => $q->where('event_prefs->login_streak', true))
+        ->with('notificationPreference')->lazyById();
+    foreach ($students as $student) {
+        $prefs = $student->notificationPreference;
+        $zone = $prefs->timezone ?? config('app.timezone');
+        if (!$prefs->isInQuietHours() && $prefs->isChannelEnabled('push')
+            && $student->last_activity_at?->copy()->setTimezone($zone)->isSameDay(now($zone)->subDay())) {
+            $student->notify(new \App\Notifications\ScheduledReminderNotification(
+                "Your login streak is {$student->current_streak} days. Sign in today to continue."
+            ));
+        }
     }
-})->dailyAt('10:00');
+})->name('opt-in-login-reminders')->dailyAt('10:00')->withoutOverlapping();
 
 Artisan::command('recordings:import {room} {file}', function () {
     $call = \Illuminate\Support\Facades\DB::table('workspace_calls')->where('room', $this->argument('room'))->first();

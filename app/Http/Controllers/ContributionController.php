@@ -4,11 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\AiActionsLog;
 use App\Models\Submission;
-use App\Models\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 /**
  * ContributionController — Provides 365-day contribution heatmap data
@@ -27,26 +25,26 @@ class ContributionController extends Controller
             return response()->json(['error' => 'Forbidden'], 403);
         }
 
-        $startDate = now()->subDays(365)->startOfDay();
+        $zone = \App\Models\NotificationPreference::where('user_id', $targetId)->value('timezone') ?? config('app.timezone');
+        $today = now($zone)->startOfDay();
+        $startDate = $today->copy()->subDays(365)->setTimezone(config('app.timezone'));
 
-        // Gather submission activity
-        $submissions = Submission::where('student_id', $targetId)
-            ->where('created_at', '>=', $startDate)
-            ->selectRaw("DATE(created_at) as date, COUNT(*) as count")
-            ->groupBy('date')
-            ->pluck('count', 'date');
-
-        // Gather AI interactions
-        $aiActions = AiActionsLog::where('user_id', $targetId)
-            ->where('created_at', '>=', $startDate)
-            ->selectRaw("DATE(created_at) as date, COUNT(*) as count")
-            ->groupBy('date')
-            ->pluck('count', 'date');
+        // Convert event times before grouping. A fixed UTC offset fails across DST changes.
+        $byDay = static function ($query, string $field) use ($startDate, $zone): array {
+            $counts = [];
+            foreach ($query->whereBetween($field, [$startDate, now()])->select(['id', $field])->lazyById() as $record) {
+                $day = $record->{$field}->copy()->setTimezone($zone)->toDateString();
+                $counts[$day] = ($counts[$day] ?? 0) + 1;
+            }
+            return $counts;
+        };
+        $submissions = $byDay(Submission::where('student_id', $targetId), 'submitted_at');
+        $aiActions = $byDay(AiActionsLog::where('user_id', $targetId), 'created_at');
 
         // Merge into single heatmap
         $heatmap = [];
         for ($i = 365; $i >= 0; $i--) {
-            $date = now()->subDays($i)->format('Y-m-d');
+            $date = $today->copy()->subDays($i)->format('Y-m-d');
             $submissionCount = $submissions[$date] ?? 0;
             $aiCount = $aiActions[$date] ?? 0;
             $total = $submissionCount + $aiCount;
@@ -63,7 +61,7 @@ class ContributionController extends Controller
         // Streak calculation
         $streak = 0;
         $maxStreak = 0;
-        for ($i = count($heatmap) - 1; $i >= 0; $i--) {
+        for ($i = 0; $i < count($heatmap); $i++) {
             if ($heatmap[$i]['count'] > 0) {
                 $streak++;
                 $maxStreak = max($maxStreak, $streak);
