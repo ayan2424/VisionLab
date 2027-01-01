@@ -1,35 +1,21 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+declare(strict_types=1);
 
+use Illuminate\Database\Migrations\Migration;
+
+// Keep this migration ID for installations that already recorded it. The
+// original cleanup destroyed user content. Preserve legacy tables in place
+// on upgrades, including their keys, references and original ownership.
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::disableForeignKeyConstraints();
-        Schema::dropIfExists('video_attendances');
-        Schema::dropIfExists('video_rooms');
-        Schema::dropIfExists('recording_audit_logs');
-        Schema::dropIfExists('recordings');
-        Schema::dropIfExists('deployments');
-        Schema::dropIfExists('collab_sessions');
-        Schema::dropIfExists('workspace_collaborators');
-        Schema::dropIfExists('chat_messages');
-        Schema::dropIfExists('room_members');
-        Schema::dropIfExists('rooms');
-        Schema::enableForeignKeyConstraints();
+        // The later calls and messages migrations create only missing tables.
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        // No down method implemented since these features are being permanently removed.
+        // Rolling back the application must also preserve existing data.
     }
 };
