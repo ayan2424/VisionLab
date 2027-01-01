@@ -81,8 +81,24 @@ If users report they cannot see each other typing or AI patches aren't streaming
 1. Verify `visionlab-reverb` is running: `docker compose ps`
 2. Restart it: `docker compose -f docker-compose.prod.yml restart visionlab-reverb`
 
-### 4.3 Database Backups
-Automate SQL dumps via a cronjob on the host machine:
-```bash
-docker compose -f docker-compose.prod.yml exec -T visionlab-mysql mysqldump -u visionlab -psecret visionlab > /backup/visionlab_$(date +%F).sql
-```
+### 4.3 Offline backup and clean-host recovery
+
+Use Python 3.10+, Git, GnuPG, Docker and the local Alpine image on a dedicated lab host. The scripts assume one installation per Docker host and the Compose volume layout in this repository. Use an encrypted scratch disk with enough space for a complete unencrypted restore. Set TMPDIR to a private directory on that disk. Keep a random passphrase of at least 32 characters in a mode 600 file outside the checkout and backup. Escrow it, the application key, release image digests, environment settings and provider keys separately.
+
+1. Disable incoming writes. Drain workers and pending jobs. Stop all lab containers and all project services except visionlab-mysql. Check workspace IDs against the host volume inventory and record any labs using external storage. External services and Redis sessions or queued jobs are outside the snapshot.
+2. Run the following from the release checkout with the actual Compose project name. The script captures a transactional MySQL dump, application storage including private recordings, extensions and every local lab volume matching vl_ws_NUMBER_data. Incomplete archives lack a final encrypted manifest. Keep a verified off-host copy under institutional retention policy.
+
+~~~sh
+scripts/backup.sh /encrypted/backups/snapshot-01 --project visionlab --key-file /secure/backup.key
+~~~
+
+3. Use a fresh isolated host and start only the MySQL service with an empty database. Restore the original application key from escrow. Use the same project name for a real recovery. For a same-host drill supply a different project, a unique --extensions volume name and --lab-prefix drill_ to isolate restored files from the original volumes. Test prefixes are for inspection only.
+
+~~~sh
+scripts/restore.sh /encrypted/backups/snapshot-01 --project visionlab --key-file /secure/backup.key
+~~~
+
+4. The restore verifies the encrypted manifest, every component digest and archive readability before writes. It refuses populated databases and existing volumes. A failure during extraction requires another clean target. Retain the prior host and backup. The scripts never prune copies or overwrite previous installations.
+5. Compare migration history, roster counts, saved source, submission revisions, grades and private recording checksums. Recreate lab containers against the restored volumes and reconcile queued work before reopening traffic. Test user sign-in and a new submission. Record elapsed time, latest recovered receipt and any gap. If validation fails, keep writes paused and return to the prior known-good host.
+
+Before any upgrade, take and rehearse a backup of populated data. The July 13 migration now preserves legacy tables in place. If the old version already ran, recover the pre-upgrade backup into a separate database and reconcile missing records there before any controlled merge. Recreating an empty table cannot restore records.
