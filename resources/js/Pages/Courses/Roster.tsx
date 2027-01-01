@@ -1,3 +1,4 @@
+import { Pagination, type PageLink } from '@/components/Pagination';
 import React from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, Cpu, Mail, Trash2, Upload, UserPlus } from 'lucide-react';
@@ -5,8 +6,12 @@ import { PortalLayout } from '@/layouts/PortalLayout';
 import { SpotlightSurface, StatusPill } from '@/components/ui/Primitives';
 
 interface RosterProps {
+    invites: Array<{ id: number; email: string; delivery: string; expires_at: string }>;
+    report?: { preview: boolean; results: Array<{ row: number; result: string }>; counts: Record<string, number> };
     course: { id: number; title: string; slug: string; enrollment_code?: string | null };
     enrollments: {
+        total: number;
+        links: PageLink[];
         data: Array<{
             id: number;
             status: string;
@@ -19,6 +24,7 @@ interface RosterProps {
 }
 
 export default function CourseRoster({
+    invites, report,
     course,
     enrollments,
     extensions,
@@ -27,6 +33,7 @@ export default function CourseRoster({
 }: RosterProps) {
     const idForm = useForm({ student_id: '' });
     const emailForm = useForm({ email: '' });
+    const [reviewed, setReviewed] = React.useState(false);
     const csvForm = useForm<{ csv_file: File | null }>({ csv_file: null });
     const extForm = useForm<{ extensions: number[] }>({ extensions: courseExtensionIds });
 
@@ -127,33 +134,60 @@ export default function CourseRoster({
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
+                                csvForm.transform(data => ({ ...data, preview: reviewed ? 0 : 1 }));
                                 csvForm.post(`/courses/${course.slug}/import-csv`, {
                                     forceFormData: true,
-                                    onSuccess: () => csvForm.reset(),
+                                    onSuccess: () => {
+                                        if (reviewed) csvForm.reset();
+                                        setReviewed(!reviewed);
+                                    },
                                 });
                             }}
                             className="space-y-3"
                         >
                             <input
+                                aria-label="Roster CSV"
                                 type="file"
                                 accept=".csv,.txt"
                                 required
-                                onChange={(e) => csvForm.setData('csv_file', e.target.files?.[0] ?? null)}
+                                onChange={(e) => { setReviewed(false); csvForm.setData('csv_file', e.target.files?.[0] ?? null); }}
                                 className="block w-full text-xs text-vl-ink-secondary file:mr-3 file:rounded-full file:border-0 file:bg-sky-500/15 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-sky-600 dark:file:text-sky-300"
                             />
+                            <p className="text-xs text-vl-ink-muted">Include an email column. Up to 500 students. Invitations expire after 7 days.</p>
                             {csvForm.errors.csv_file && <p className="text-xs text-rose-500">{csvForm.errors.csv_file}</p>}
-                            <button type="submit" disabled={csvForm.processing} className="vl-btn-primary w-full justify-center">
-                                Upload Roster CSV
+                            <button type="submit" disabled={csvForm.processing || !csvForm.data.csv_file} className="vl-btn-primary w-full justify-center">
+                                {reviewed ? 'Confirm invitations' : 'Preview students'}
                             </button>
                         </form>
                     </SpotlightSurface>
                 </div>
 
+                {report && <SpotlightSurface className="p-5">
+                    <h3 className="font-semibold">{report.preview ? 'Review before sending' : 'Import results'}</h3>
+                    <p role="status" className="my-2 text-sm">{Object.entries(report.counts).map(([key, value]) => value + ' ' + key).join(' · ')}</p>
+                    <details><summary className="cursor-pointer text-sm">Row details</summary>
+                        <div className="max-h-52 overflow-y-auto text-sm">{report.results.map(row => <p key={row.row}>Row {row.row} — {row.result}</p>)}</div>
+                    </details>
+                </SpotlightSurface>}
+                {invites.length > 0 && <SpotlightSurface className="p-5">
+                    <h3 className="mb-3 font-semibold">Invitations ({invites.length})</h3>
+                    <div className="max-h-80 space-y-3 overflow-y-auto">
+                        {invites.map(item => <div key={item.id} className="flex flex-wrap items-center gap-2">
+                            <div className="min-w-0 flex-1 basis-52">
+                                <p className="truncate text-sm">{item.email}</p>
+                                <p className="text-xs text-vl-ink-muted">{item.delivery} · {Date.parse(item.expires_at) <= Date.now() ? 'Expired' : 'Expires ' + new Date(item.expires_at).toLocaleDateString()}</p>
+                            </div>
+                            <Link as="button" method="post" href={'/invitations/' + item.id + '/resend'} className="vl-btn-secondary">Resend</Link>
+                            <Link as="button" method="post" href={'/invitations/' + item.id + '/revoke'} className="vl-btn-secondary">Revoke</Link>
+                        </div>)}
+                    </div>
+                </SpotlightSurface>}
+
                 {/* Enrolled Table & Course Extensions */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <SpotlightSurface className="!rounded-2xl p-6 lg:col-span-7 space-y-4">
                         <h3 className="font-display text-lg font-semibold text-vl-ink">
-                            Active Roster ({enrollments.data.length})
+                            Active Roster ({enrollments.total})
                         </h3>
                         <div className="space-y-2.5">
                             {enrollments.data.length === 0 ? (
@@ -190,6 +224,7 @@ export default function CourseRoster({
                                 ))
                             )}
                         </div>
+                        <Pagination links={enrollments.links} />
                     </SpotlightSurface>
 
                     <SpotlightSurface accent="teal" className="!rounded-2xl p-6 lg:col-span-5 space-y-4">

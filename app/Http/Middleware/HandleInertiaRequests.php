@@ -53,7 +53,7 @@ class HandleInertiaRequests extends Middleware
                     } else {
                         $taught = DB::table('courses')->where('instructor_id', $user->id)->pluck('id');
                         $enrolled = Schema::hasTable('enrollments')
-                            ? DB::table('enrollments')->where('student_id', $user->id)->pluck('course_id')
+                            ? DB::table('enrollments')->where('student_id', $user->id)->where('status', 'active')->pluck('course_id')
                             : collect();
                         $courseIds = $taught->merge($enrolled)->unique()->values();
                     }

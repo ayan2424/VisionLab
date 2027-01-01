@@ -70,6 +70,7 @@ interface GradedSummary {
 }
 
 interface StudentDashboardProps {
+    invites: Array<{ id: number; course: { title: string }; expires_at: string }>;
     courses: CourseSummary[];
     upcomingAssignments: AssignmentSummary[];
     recentAnnouncements: AnnouncementSummary[];
@@ -84,6 +85,7 @@ interface StudentDashboardProps {
 }
 
 export default function StudentDashboard({
+    invites,
     courses,
     upcomingAssignments,
     recentAnnouncements,
@@ -182,6 +184,16 @@ export default function StudentDashboard({
 
     return (
         <PortalLayout title="Student Dashboard" pageTitle="Student Workspace">
+            {invites.map(invite => (
+                <section key={invite.id} className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-5">
+                    <div className="flex-1">
+                        <p className="text-xs text-vl-ink-muted">Course invitation · Expires {new Date(invite.expires_at).toLocaleDateString()}</p>
+                        <h2 className="font-semibold text-vl-ink">{invite.course.title}</h2>
+                    </div>
+                    <Link method="post" as="button" className="vl-btn-secondary" href={'/invitations/' + invite.id + '/decline'}>Decline</Link>
+                    <Link method="post" as="button" className="vl-btn-primary" href={'/invitations/' + invite.id + '/accept'}>Join course</Link>
+                </section>
+            ))}
             <div className="space-y-6">
                 {/* Greeting Band */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

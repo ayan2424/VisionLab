@@ -96,6 +96,10 @@ class DashboardController extends Controller
             'streak', 'badges', 'activeWorkspaces', 'activeWorkspaceCount', 'courseCount', 'gradedCount'
         );
 
+        $data['invites'] = \App\Models\CourseInvitation::where('email', strtolower($user->email))
+            ->where('state', 'pending')->where('expires_at', '>', now())
+            ->whereHas('course', fn ($q) => $q->where('is_active', true))
+            ->with('course:id,title')->get(['id', 'course_id', 'expires_at']);
         $data['metricHistory'] = \App\Support\DashboardHistory::observe($user, [
             'containers' => $activeWorkspaceCount, 'pending' => $pendingSubmissions,
             'streak' => $streak, 'notices' => $unreadAnnouncementCount,

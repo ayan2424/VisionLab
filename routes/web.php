@@ -20,6 +20,9 @@ use Inertia\Inertia;
 | Public Routes
 |--------------------------------------------------------------------------
 */
+Route::match(['get', 'post'], '/setup/{invitation}/{revision}', [\App\Http\Controllers\InvitationController::class, 'setup'])
+    ->middleware(['signed', 'throttle:20,1'])->name('invitation.setup');
+
 Route::get('/', fn () => Inertia::render('Public/Home'))->name('home');
 
 Route::get('/healthz', [\App\Http\Controllers\HealthController::class, 'check'])->name('health');
@@ -122,6 +125,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/courses/{course:slug}/extensions', [\App\Http\Controllers\CourseExtensionController::class, 'update'])->name('courses.extensions.update');
 
     // ── Enrollments ────────────────────────────────────────────────────
+    Route::post('/invitations/{invitation}/{action}', [\App\Http\Controllers\InvitationController::class, 'respond'])
+        ->whereIn('action', ['accept', 'decline', 'resend', 'revoke'])->middleware('throttle:30,1');
     Route::get('/join', [EnrollmentController::class, 'joinForm'])->name('enrollments.join');
     Route::post('/join', [EnrollmentController::class, 'joinByCode'])->name('enrollments.join.post');
     Route::post('/courses/{course:slug}/invite', [EnrollmentController::class, 'invite'])->name('enrollments.invite');

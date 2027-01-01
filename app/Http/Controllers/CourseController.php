@@ -139,19 +139,20 @@ class CourseController extends Controller
         $course = Course::where('slug', $slug)->firstOrFail();
         $this->authorize('update', $course);
 
-        $enrollments = $course->enrollments()->with(['student', 'student.workspaces' => function($q) use ($course) {
-            $q->where('course_id', $course->id)->latest();
-        }])->paginate(20);
+        $enrollments = $course->enrollments()->active()->with('student:id,name,email,student_id')->paginate(20);
+        $invites = \App\Models\CourseInvitation::where('course_id', $course->id)
+            ->where('state', 'pending')->latest('updated_at')->get(['id', 'email', 'delivery', 'expires_at']);
+        $report = session("roster.$course->id");
 
         $extensions = \App\Models\Extension::all();
 
         // Get all students who are NOT enrolled in this course yet
-        $enrolledIds = $course->enrollments()->pluck('student_id');
+        $enrolledIds = $course->enrollments()->active()->pluck('student_id');
         $availableStudents = \App\Models\User::where('role', 'student')
                                              ->whereNotIn('id', $enrolledIds)
                                              ->get(['id', 'name', 'student_id']);
 
         $courseExtensionIds = $course->extensions()->pluck('extension_id')->toArray();
-        return Inertia::render('Courses/Roster', compact('course', 'enrollments', 'extensions', 'availableStudents', 'courseExtensionIds'));
+        return Inertia::render('Courses/Roster', compact('report', 'invites', 'course', 'enrollments', 'extensions', 'availableStudents', 'courseExtensionIds'));
     }
 }
