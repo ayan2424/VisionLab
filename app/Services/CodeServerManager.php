@@ -39,6 +39,10 @@ class CodeServerManager
             return null;
         }
 
+        if (config('visionlab.ide_engine') === 'code-server') {
+            return $this->startStandardEditor($workspace);
+        }
+
         // 0. Ensure volume exists and root directory has correct permissions BEFORE anything else
         $volumeName = "vl_ws_{$workspace->id}_data";
         $basePath = "/home/coder/{$workspace->slug}";
@@ -440,7 +444,7 @@ JS;
         $port = isset($portMatch[1]) ? (int)$portMatch[1] : null;
 
         $isLocalhost = app()->environment('local', 'testing') || (in_array(request()->getHost(), ['localhost', '127.0.0.1']) && request()->getPort() !== 80 && request()->getPort() !== 443);
-        $iframeUrl = $isLocalhost 
+        $iframeUrl = $isLocalhost && !config('visionlab.ide_gateway')
             ? "http://127.0.0.1:{$port}/?folder=/home/coder/{$workspace->slug}" 
             : "/ide/{$port}/?folder=/home/coder/{$workspace->slug}";
 
@@ -1225,9 +1229,70 @@ SH;
         };
     }
 
+    /**
+     * Temporary, unmodified upstream runtime for private previews. Use the same
+     * project volume and folder as the native engine so switching images does
+     * not require copying student files or replacing an existing project.
+     */
+    private function startStandardEditor(Workspace $workspace): ?array
+    {
+        $runtime = config('visionlab.code_server_path');
+        if (!config('visionlab.ide_gateway') || !$runtime || !is_executable($runtime.'/bin/code-server')
+            || !preg_match('/^[a-zA-Z0-9_-]+$/D', $workspace->slug)) {
+            return null;
+        }
+        $status = $this->getStatus($workspace);
+        if ($status['running']) {
+            $workspace->update(['port' => $status['port'], 'container_id' => $status['container_id']]);
+            return $status;
+        }
+
+        $name = 'vl_ws_'.$workspace->id;
+        $volume = $name.'_data';
+        $folder = '/home/coder/'.$workspace->slug;
+        $this->removeContainer($name);
+        if ($workspace->template?->git_url) {
+            throw new \RuntimeException('Provision the pinned Git template before using this runtime.');
+        }
+
+        $language = $workspace->assignment?->starter_language ?: $workspace->language;
+        $source = $workspace->assignment?->starter_code ?: $this->starterCode($language);
+        $prepare = new Process([
+            $this->dockerCmd(), 'run', '--rm', '--network', 'none', '-i',
+            '-v', $volume.':/project', 'alpine', 'sh', '-ec',
+            'chown 1000:1000 /project; if [ -z "$(ls -A /project)" ]; then cat > "$1"; chown 1000:1000 "$1"; fi',
+            '--', '/project/main.'.$this->fileExtension($language),
+        ]);
+        $prepare->setInput($source);
+        $prepare->mustRun();
+
+        $quota = $this->resolveQuota($workspace);
+        $port = $this->allocatePort();
+        $image = config('visionlab.container_image');
+        $process = new Process([
+            $this->dockerCmd(), 'run', '-d', '--init', '--name', $name,
+            '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+            '--user', '1000:1000', '--read-only', '--pids-limit', '256',
+            '--tmpfs', '/tmp:rw,size=128m', '--tmpfs', '/home/coder:uid=1000,gid=1000,size=192m',
+            '--network', 'visionlab-workspace-net', '--restart', 'unless-stopped',
+            '--memory', ($quota['memory_mb'] ?? 1024).'m', '--cpu-shares', (string) ($quota['cpu_shares'] ?? 1024),
+            '-e', 'HOME=/home/coder', '-v', $volume.':'.$folder,
+            '-v', $runtime.':/opt/code-server:ro', '-p', '127.0.0.1:'.$port.':8080',
+            '--entrypoint', '/opt/code-server/bin/code-server', $image,
+            '--auth', 'none', '--disable-telemetry', '--disable-proxy', '--bind-addr', '0.0.0.0:8080', $folder,
+        ]);
+        $process->setTimeout(90);
+        $process->mustRun();
+        $id = trim($process->getOutput());
+        $workspace->update(['port' => $port, 'status' => 'starting', 'container_id' => $id,
+            'heartbeat_at' => now(), 'container_image' => $image]);
+
+        return ['port' => $port, 'url' => "/ide/{$port}/?folder={$folder}", 'token' => $workspace->token, 'container_id' => $id];
+    }
+
     private function dockerCmd(): string
     {
-        return PHP_OS_FAMILY === 'Windows' ? 'docker' : '/usr/bin/docker';
+        return config('visionlab.docker_bin', 'docker');
     }
 
     public function isDockerAvailable(): bool
@@ -1265,7 +1330,7 @@ SH;
             }
         }
 
-        return rand(self::PORT_MIN, self::PORT_MAX);
+        throw new \RuntimeException('No free IDE ports are available.');
     }
 
     private function removeContainer(string $name): bool

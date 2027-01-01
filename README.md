@@ -23,6 +23,33 @@ Use the setup key only once. Changing it later invalidates encrypted data. Start
 
 For isolated tests use `APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit`. Keep any example or seeded accounts in disposable development databases. Review old migrations before upgrading a populated environment. The revised July 13 migration preserves legacy records. See RUNBOOK.md for recovery drills and handling installations that previously ran the destructive version.
 
+## Private preview with Docker only for the IDE
+
+Use the local installation above with a dedicated preview database, a compiled frontend and a private, single-owner host. Set APP_URL to the owner-only HTTPS address or http://127.0.0.1:3000 for local testing. Set APP_DEBUG=false. The launcher runs the portal, database client, worker, scheduler and WebSocket gateway on the host. Stop any duplicate workers before starting it. Keep port 3000 behind authenticated access or a local firewall. The PHP development server and same-origin editor are for trusted preview projects only.
+
+To use the unmodified upstream editor, extract the [code-server 4.101.2 Linux x64 release](https://github.com/coder/code-server/releases/download/v4.101.2/code-server-4.101.2-linux-amd64.tar.gz) into a private host directory outside the web root. Its bin/code-server must be executable by UID 1000. Configure the preview .env with the real absolute paths on your machine.
+
+```dotenv
+VISIONLAB_IDE_ENGINE=code-server
+VISIONLAB_IDE_GATEWAY=true
+VISIONLAB_DOCKER_BIN=/usr/local/bin/docker
+VISIONLAB_CONTAINER_IMAGE=node:22-bookworm-slim
+VISIONLAB_CODE_SERVER_PATH=/opt/code-server
+```
+
+Use a dedicated Docker daemon for IDE workloads. Create the visionlab-workspace-net bridge with inter-container communication disabled on a fresh setup. Preload node:22-bookworm-slim and alpine for the editor and its temporary volume initializer. Keep ports 9000–9999 restricted to loopback. The gateway checks the Laravel workspace policy before forwarding editor requests and rechecks open editor sockets every 20 seconds. Only run your own trusted code here. Verify network isolation and cgroup enforcement before considering any shared deployment.
+
+```sh
+docker network create --driver bridge --opt com.docker.network.bridge.enable_icc=false visionlab-workspace-net
+docker pull node:22-bookworm-slim
+docker pull alpine
+node scripts/serve-preview.mjs "$(command -v php)"
+```
+
+Use Node 22 or newer. With an existing host Redis server, set REDIS_HOST and REDIS_PORT. For an ephemeral local Redis instance, set REDIS_HOST=127.0.0.1 and REDIS_PORT=16379 and pass an absolute redis-server path after the PHP path. Keep persistent queues and sessions on disk or in the database when using ephemeral Redis. To enable local Reverb, set BROADCAST_CONNECTION=reverb, REVERB_HOST=127.0.0.1, REVERB_PORT=18600 and REVERB_SCHEME=http with a unique app ID, key and secret. Check /healthz, sign in and open a personal JavaScript workspace. Save and run a file, restart the IDE and verify its contents.
+
+The upstream path seeds starter files in empty projects. Git templates and the custom VisionLab extension stack require separate provisioning. For the native upgrade, back up the project volumes and database, stop the old IDE containers and switch VISIONLAB_IDE_ENGINE to visionlab. Configure the tested native image, restore the native authenticated proxy and disable VISIONLAB_IDE_GATEWAY. Recreate the containers against the existing vl_ws_{id}_data volumes, then verify file contents, permissions and access before removing the prior runtime.
+
 ## What each integration requires
 
 | Area | Portal behavior and prerequisites |
@@ -41,7 +68,7 @@ For isolated tests use `APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory
 
 [OpenAPI route inventory](public/api-docs/openapi.yaml) covers health endpoints and Sanctum routes. Run `php artisan api:contract > public/api-docs/openapi.yaml` after changing those routes. The test suite checks for drift.
 
-## Container verification and manual releases
+## Legacy container release workflow (unused by the private preview)
 
 Build the backend and web targets from the same revision. The optional BuildKit secret build_ca supplies an environment-specific CA bundle during dependency installation. No environment file, storage tree or cached Laravel configuration belongs in the image.
 

@@ -130,6 +130,10 @@ class WorkspaceController extends Controller
             }
         }
 
+        if (config('visionlab.ide_gateway')) {
+            return response()->json(['status' => 'running', 'url' => $result['url'], 'port' => $result['port']]);
+        }
+
         // Send authentication cookie along with the response headers
         $cookiePath = str_starts_with($result['url'], '/ide/') 
             ? '/ide/' . $result['port'] 
@@ -142,6 +146,16 @@ class WorkspaceController extends Controller
             'url'    => $result['url'],
             'port'   => $result['port'],
         ])->cookie($cookie);
+    }
+
+    /** Authorize editor HTTP requests and WebSocket upgrades against the current portal session. */
+    public function editorAccess(int $port): JsonResponse
+    {
+        abort_unless(config('visionlab.ide_gateway') && $port >= 9000 && $port <= 9999, 404);
+        $workspace = Workspace::where('port', $port)->where('status', 'running')->whereNotNull('container_id')->firstOrFail();
+        $this->authorize('access', $workspace);
+
+        return response()->json(['workspace' => $workspace->id])->header('Cache-Control', 'private, no-store');
     }
 
     /** Ping workspace status */
@@ -392,6 +406,17 @@ class WorkspaceController extends Controller
 
     public static function reverbConfig(): array
     {
+        if (config('visionlab.ide_gateway')) {
+            $url = parse_url(url('/'));
+
+            return [
+                'key' => config('broadcasting.connections.reverb.key'),
+                'host' => $url['host'],
+                'port' => $url['port'] ?? ($url['scheme'] === 'https' ? 443 : 80),
+                'scheme' => $url['scheme'],
+            ];
+        }
+
         $host   = request()->getHost() ?: env('REVERB_HOST', 'localhost');
         $scheme = request()->isSecure() ? 'https' : env('REVERB_SCHEME', 'http');
         $port   = request()->isSecure() ? 443 : (int) env('REVERB_PORT', 8080);

@@ -65,6 +65,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // Dashboard
+    Route::get('/editor-access/{port}', [\App\Http\Controllers\WorkspaceController::class, 'editorAccess'])->whereNumber('port');
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
     // ── Portal-Wide Vision AI Copilot ──────────────────────────────────

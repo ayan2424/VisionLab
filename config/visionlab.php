@@ -6,6 +6,10 @@ return [
     | Container Configuration
     |--------------------------------------------------------------------------
     */
+    'docker_bin' => env('VISIONLAB_DOCKER_BIN', 'docker'),
+    'ide_gateway' => env('VISIONLAB_IDE_GATEWAY', false),
+    'ide_engine' => env('VISIONLAB_IDE_ENGINE', 'visionlab'),
+    'code_server_path' => env('VISIONLAB_CODE_SERVER_PATH'),
     'quota_volume_driver' => env('VISIONLAB_QUOTA_VOLUME_DRIVER'),
     'internal_probe' => env('VISIONLAB_INTERNAL_PROBE', false),
     'extension_volume' => env('VISIONLAB_EXTENSION_VOLUME'),
