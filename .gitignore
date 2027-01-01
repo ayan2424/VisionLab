@@ -41,3 +41,5 @@ index.html
 *.sqlite
 *.sqlite-*
 *.vsix
+
+/public/build/

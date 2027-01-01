@@ -8,7 +8,7 @@ def runtime_path(name):
     return (
         (path.name == ".env" or path.name.startswith(".env.") and path.name != ".env.example")
         or "node_modules" in path.parts
-        or name.startswith(("storage/workspaces/", "storage/ide-releases/"))
+        or name.startswith(("storage/workspaces/", "storage/ide-releases/", "public/build/"))
         or path.suffix.lower() in {".sqlite", ".pem", ".vsix"}
     )
 
