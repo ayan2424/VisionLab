@@ -1,0 +1,31 @@
+{
+ "name":"vision.dev Midnight", "type":"dark", "semanticHighlighting":true,
+ "colors":{
+  "foreground":"#d7e0ee", "descriptionForeground":"#97a3b6","focusBorder":"#48d3ce",
+  "editor.background":"#0a0a0a","editor.foreground":"#e2e8f0","editor.lineHighlightBackground":"#15191f",
+  "editorCursor.foreground":"#51e3da","editorLineNumber.foreground":"#617084","editorLineNumber.activeForeground":"#51e3da",
+  "editor.selectionBackground":"#215359","editorIndentGuide.background1":"#242933",
+  "activityBar.background":"#0a0a0a","activityBar.foreground":"#6de5dc","activityBar.inactiveForeground":"#8995a9",
+  "activityBar.activeBorder":"#51e3da","activityBarBadge.background":"#52ddd2","activityBarBadge.foreground":"#0a0a0a",
+  "titleBar.activeBackground":"#0e1015","titleBar.activeForeground":"#dce6f1","titleBar.inactiveBackground":"#0e1015",
+  "sideBar.background":"#101319","sideBar.foreground":"#cdd7e5","sideBar.border":"#232934","sideBarSectionHeader.background":"#151922",
+  "panel.background":"#0d1015","panel.border":"#242933","panelTitle.activeBorder":"#51e3da",
+  "terminal.background":"#0d1015","terminal.ansiCyan":"#59d9d3","terminal.ansiGreen":"#88dda7",
+  "tab.activeBackground":"#0a0a0a","tab.activeForeground":"#f1f5f9","tab.activeBorderTop":"#4bd6cd","tab.inactiveBackground":"#101319",
+  "tab.inactiveForeground":"#95a3b7","editorGroupHeader.tabsBackground":"#101319",
+  "statusBar.background":"#10151c","statusBar.foreground":"#b7c8d9","statusBar.noFolderBackground":"#10151c",
+  "button.background":"#53d9cf","button.foreground":"#052224","button.hoverBackground":"#8cf0e7",
+  "input.background":"#171c25","input.border":"#323b49","input.foreground":"#e2e8f0",
+  "list.activeSelectionBackground":"#1b3c40","list.hoverBackground":"#1b222c","textLink.foreground":"#6ae4da",
+  "progressBar.background":"#62dfd7","badge.background":"#1e4045","badge.foreground":"#94f8ed"
+ },
+ "tokenColors":[
+  {"scope":"comment","settings":{"foreground":"#8593a4","fontStyle":"italic"}},
+  {"scope":["keyword","storage"],"settings":{"foreground":"#c2a4ff"}},
+  {"scope":["string","markup.inline.raw"],"settings":{"foreground":"#95e8ba"}},
+  {"scope":["entity.name.function","support.function"],"settings":{"foreground":"#65d8ef"}},
+  {"scope":["variable","meta.object-literal.key"],"settings":{"foreground":"#e0e9f4"}},
+  {"scope":["constant","constant.numeric"],"settings":{"foreground":"#ffc98c"}},
+  {"scope":["entity.name.type","support.type"],"settings":{"foreground":"#ffd78c"}}
+ ]
+}

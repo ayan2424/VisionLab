@@ -39,7 +39,7 @@ class CodeServerManager
             return null;
         }
 
-        if (config('visionlab.ide_engine') === 'code-server') {
+        if (in_array(config('visionlab.ide_engine'), ['vision-dev', 'code-server'], true)) {
             return $this->startStandardEditor($workspace);
         }
 
@@ -1230,14 +1230,17 @@ SH;
     }
 
     /**
-     * Temporary, unmodified upstream runtime for private previews. Use the same
+     * Source-built vision.dev and the previous upstream runtime use the same
      * project volume and folder as the native engine so switching images does
      * not require copying student files or replacing an existing project.
      */
     private function startStandardEditor(Workspace $workspace): ?array
     {
         $runtime = config('visionlab.code_server_path');
-        if (!config('visionlab.ide_gateway') || !$runtime || !is_executable($runtime.'/bin/code-server')
+        $native = config('visionlab.ide_engine') === 'vision-dev';
+        $entry = $native ? '/bin/vision-dev' : '/bin/code-server';
+        if (!config('visionlab.ide_gateway') || (!$native && !$runtime)
+            || ($runtime && !is_executable($runtime.$entry))
             || !preg_match('/^[a-zA-Z0-9_-]+$/D', $workspace->slug)) {
             return null;
         }
@@ -1277,9 +1280,13 @@ SH;
             '--network', 'visionlab-workspace-net', '--restart', 'unless-stopped',
             '--memory', ($quota['memory_mb'] ?? 1024).'m', '--cpu-shares', (string) ($quota['cpu_shares'] ?? 1024),
             '-e', 'HOME=/home/coder', '-v', $volume.':'.$folder,
-            '-v', $runtime.':/opt/code-server:ro', '-p', '127.0.0.1:'.$port.':8080',
-            '--entrypoint', '/opt/code-server/bin/code-server', $image,
-            '--auth', 'none', '--disable-telemetry', '--disable-proxy', '--bind-addr', '0.0.0.0:8080', $folder,
+            ...($runtime ? ['-v', $runtime.':/opt/code-server:ro'] : []),
+            '-p', '127.0.0.1:'.$port.':8080',
+            '-e', 'VISION_MEETING_HOST=' . (\App\Http\Controllers\WorkspaceCallController::configured()
+                ? config('visionlab.jitsi.domain') : ''),
+            '--entrypoint', '/opt/code-server'.$entry, $image,
+            '--auth', 'none', ...($native ? [] : ['--disable-telemetry']),
+            '--disable-proxy', '--bind-addr', '0.0.0.0:8080', $folder,
         ]);
         $process->setTimeout(90);
         $process->mustRun();

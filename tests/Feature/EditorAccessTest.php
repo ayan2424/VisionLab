@@ -21,7 +21,10 @@ class EditorAccessTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'student']))
             ->getJson('/editor-access/9003')->assertForbidden();
         $this->actingAs($owner)->getJson('/editor-access/9003')->assertOk()
-            ->assertExactJson(['workspace' => $workspace->id]);
+            ->assertJsonPath('workspace', $workspace->id)
+            ->assertJsonPath('slug', $workspace->slug)
+            ->assertJsonStructure(['ai', 'video'])
+            ->assertJsonMissingPath('token');
         $workspace->update(['status' => 'stopped']);
         $this->getJson('/editor-access/9003')->assertNotFound();
     }
@@ -38,5 +41,23 @@ class EditorAccessTest extends TestCase
         $this->getJson('/editor-access/10000')->assertNotFound();
         $workspace->update(['port' => 9003, 'container_id' => null]);
         $this->getJson('/editor-access/9003')->assertNotFound();
+    }
+
+    public function test_editor_ai_uses_session_and_workspace_policy_before_accessing_provider(): void
+    {
+        config(['visionlab.ai.api_key' => null]);
+        $owner = User::factory()->student()->create();
+        $workspace = Workspace::factory()->running()->create(['student_id' => $owner->id]);
+        $headers = ['X-Workspace-Id' => (string) $workspace->id];
+        $messages = ['messages' => [['role' => 'user', 'content' => 'Explain the active file']], 'stream' => false];
+        $reviews = '/editor-ai/pending?workspace_id='.$workspace->id;
+
+        $this->getJson($reviews)->assertUnauthorized();
+        $this->actingAs(User::factory()->student()->create());
+        $this->getJson($reviews)->assertForbidden();
+        $this->postJson('/editor-ai/chat', $messages, $headers)->assertForbidden();
+        $this->actingAs($owner)->getJson($reviews)->assertOk()->assertExactJson([]);
+        $this->postJson('/editor-ai/chat', $messages, $headers)
+            ->assertStatus(503)->assertJsonPath('error.message', 'AI provider is not configured.');
     }
 }

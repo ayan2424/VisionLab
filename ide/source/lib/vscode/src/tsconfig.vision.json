@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "./typings",
+    "./vscode-dts/vscode.proposed.*.d.ts",
+    "./vscode-dts/vscode.d.ts",
+    "./vs/workbench/contrib/vision/**/*.ts",
+    "./vs/workbench/services/accounts/browser/defaultAccount.ts",
+    "./vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent.ts",
+    "./server-main.ts",
+    "./vs/server/node/server.main.ts",
+    "./vs/server/node/webClientServer.ts",
+    "./*.d.ts",
+    "./vs/**/*.d.ts",
+    "./vs/workbench/contrib/welcomeGettingStarted/browser/startupPage.ts",
+    "./vs/workbench/contrib/chat/browser/chatParticipant.contribution.ts",
+    "./vs/workbench/browser/parts/editor/editorGroupWatermark.ts",
+    "./vs/workbench/services/chat/common/chatEntitlementService.ts"
+  ],
+  "files": [
+    "../node_modules/@types/node/index.d.ts"
+  ]
+}

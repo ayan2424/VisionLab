@@ -1,0 +1,286 @@
+import './vision.css';
+import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
+import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
+import { IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
+import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
+import { Disposable } from '../../../../base/common/lifecycle.js';
+import { Codicon } from '../../../../base/common/codicons.js';
+import { toDisposable } from '../../../../base/common/lifecycle.js';
+import { URI } from '../../../../base/common/uri.js';
+import { localize2 } from '../../../../nls.js';
+import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
+import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+import { Registry } from '../../../../platform/registry/common/platform.js';
+import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
+import { ViewPane } from '../../../browser/parts/views/viewPane.js';
+import { ViewPaneContainer } from '../../../browser/parts/views/viewPaneContainer.js';
+import { Extensions, IViewContainersRegistry, IViewsRegistry, ViewContainerLocation } from '../../../common/views.js';
+import { IEditorService } from '../../../services/editor/common/editorService.js';
+import { IViewsService } from '../../../services/views/common/viewsService.js';
+import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
+
+const tabs = { agent: 'Vision AI', chat: 'Chat', video: 'Video', cloud: 'Cloud' };
+type Tab = keyof typeof tabs;
+type Lab = { workspace: number; slug: string; video: boolean; ai: boolean };
+type Message = { role: 'user' | 'assistant'; content: string };
+type Review = { id: number; file_path: string; diff: string };
+type Call = { room_name: string; jwt: string; jitsi_domain: string; can_end: boolean };
+
+async function request<T>(path: string, data?: object, headers: Record<string, string> = {}): Promise<T> {
+	const token = document.cookie.split('; ').find(value => value.startsWith('XSRF-TOKEN='));
+	if (data && !token) { throw new Error('Sign in again to continue.'); }
+	const response = await fetch(path, {
+		method: data ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+		headers: { Accept: 'application/json', ...headers, ...(data && {
+			'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token!.slice(11))
+		}) },
+		body: data ? JSON.stringify(data) : undefined
+	});
+	const result = await response.json();
+	if (!response.ok) {
+		throw new Error(result.error?.message || result.message || (typeof result.error === 'string' && result.error) || 'Request failed (' + response.status + ').');
+	}
+	return result;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text = '', css = '') {
+	const el = document.createElement(tag);
+	el.textContent = text;
+	el.className = css;
+	parent.appendChild(el);
+	return el;
+}
+
+function button(parent: HTMLElement, label: string, action: () => Promise<void> | void, css = '') {
+	const el = element(parent, 'button', label, css);
+	el.type = 'button';
+	el.onclick = async () => {
+		el.disabled = true;
+		try { await action(); }
+		catch (error) { element(parent, 'p', String(error), 'failure'); }
+		finally { el.disabled = false; }
+	};
+	return el;
+}
+
+class VisionPane extends ViewPane {
+	private readonly history: Message[] = [];
+	private content!: HTMLElement;
+	private nav!: HTMLElement;
+	private tab: Tab = 'chat';
+	private interval?: ReturnType<typeof setInterval>;
+	private call?: Call;
+
+	protected override renderBody(container: HTMLElement): void {
+		super.renderBody(container);
+		const root = element(container, 'section', '', 'vision-studio');
+		this.nav = element(root, 'nav');
+		this.content = element(root, 'section', '', 'surface');
+		this._register(toDisposable(() => clearInterval(this.interval)));
+		void this.showTab(this.tab);
+	}
+
+	async showTab(tab: Tab): Promise<void> {
+		this.tab = tab;
+		if (!this.content) { return; }
+		clearInterval(this.interval);
+		this.nav.replaceChildren();
+		for (const key of Object.keys(tabs) as Tab[]) {
+			const control = button(this.nav, tabs[key], () => this.showTab(key), key === tab ? 'selected' : '');
+			control.setAttribute('aria-pressed', String(key === tab));
+		}
+		this.content.replaceChildren();
+		const page = element(this.content, 'div', '', 'page');
+		try {
+			const port = /^\/ide\/(9\d{3})\//.exec(location.pathname)?.[1];
+			if (!port) { throw new Error('Open this workspace from VisionLab.'); }
+			const lab = await request<Lab>('/editor-access/' + port);
+			if (page.parentElement !== this.content) { return; }
+			element(page, 'div', lab.slug, 'label');
+			const base = '/workspace/' + encodeURIComponent(lab.slug);
+			switch (tab) {
+				case 'cloud': return await this.cloud(page, base);
+				case 'video': return this.video(page, base, lab);
+				case 'chat': return await this.chat(page, base);
+				case 'agent': return await this.agent(page, lab);
+			}
+		} catch (error) {
+			element(page, 'p', String(error), 'failure');
+			button(page, 'Retry', () => this.showTab(tab));
+		}
+	}
+
+	private async cloud(page: HTMLElement, base: string) {
+		element(page, 'h3', 'Cloud files');
+		element(page, 'p', 'Saved files on this workspace’s persistent volume.');
+		button(page, 'Refresh files', () => this.showTab('cloud'));
+		const items = await request<{ path: string; type: string }[]>(base + '/files');
+		const files = items.filter(item => item.type === 'file');
+		if (!files.length) { element(page, 'p', 'No saved files yet.'); }
+		for (const item of files) {
+			button(page, item.path, async () => {
+				const root = this.instantiationService.invokeFunction(a => a.get(IWorkspaceContextService).getWorkspace().folders[0]?.uri);
+				if (!root || item.path.startsWith('/') || item.path.split('/').includes('..')) { throw new Error('Invalid file path.'); }
+				await this.instantiationService.invokeFunction(a => a.get(IEditorService).openEditor({ resource: URI.joinPath(root, item.path) }));
+			}, 'file');
+		}
+	}
+
+	private video(page: HTMLElement, base: string, lab: Lab) {
+		element(page, 'h3', 'Video room');
+		if (!lab.video) { element(page, 'p', 'Video is unavailable. A configured meeting host and workspace permission are required.'); return; }
+		if (this.call) {
+			const call = this.call;
+			const frame = element(page, 'iframe');
+			frame.title = 'Lab video room';
+			frame.allow = 'microphone; camera; fullscreen; display-capture';
+			frame.referrerPolicy = 'no-referrer';
+			const url = new URL('https://' + call.jitsi_domain + '/' + encodeURIComponent(call.room_name));
+			url.searchParams.set('jwt', call.jwt);
+			frame.src = url.href;
+			button(page, 'Leave room', () => { this.call = undefined; return this.showTab('video'); });
+			if (call.can_end) {
+				button(page, 'End session', async () => {
+					await request(base + '/video/end', { room_name: call.room_name });
+					this.call = undefined;
+					await this.showTab('video');
+				});
+			}
+		} else {
+			element(page, 'p', 'Start a call or join the room for this workspace. Switching tabs disconnects your camera and microphone.');
+			button(page, 'Join video room', async () => {
+				this.call = await request<Call>(base + '/video/start', {});
+				await this.showTab('video');
+			}, 'primary');
+		}
+	}
+
+	private async chat(page: HTMLElement, base: string) {
+		element(page, 'h3', 'Workspace chat');
+		const log = element(page, 'div', '', 'conversation');
+		log.setAttribute('role', 'log');
+		let last = 0;
+		let loading = false;
+		const refresh = async () => {
+			if (loading || this.tab !== 'chat' || page.parentElement !== this.content) { return; }
+			loading = true;
+			try {
+				const rows = await request<{ id: number; user_name: string; message: string }[]>(base + '/chat' + (last ? '?after=' + last : ''));
+				for (const row of rows) {
+					if (row.id <= last) { continue; }
+					element(log, 'strong', row.user_name);
+					element(log, 'p', row.message);
+					last = row.id;
+				}
+				if (rows.length) { log.scrollTop = log.scrollHeight; }
+			} finally { loading = false; }
+		};
+		await refresh();
+		if (page.parentElement !== this.content) { return; }
+		const input = element(page, 'textarea');
+		input.placeholder = 'Message this workspace';
+		input.maxLength = 1500;
+		button(page, 'Send message', async () => {
+			if (!input.value.trim()) { return; }
+			await request(base + '/chat', { message: input.value });
+			input.value = '';
+			await refresh();
+		}, 'primary');
+		this.interval = setInterval(() => {
+			if (this.isBodyVisible() && !document.hidden) {
+				void refresh().catch(error => { clearInterval(this.interval); element(page, 'p', String(error), 'failure'); });
+			}
+		}, 5000);
+	}
+
+	private async agent(page: HTMLElement, lab: Lab) {
+		element(page, 'h3', 'Vision AI');
+		element(page, 'p', 'Ask about your code or request a change. Review proposals before any file is written.');
+		if (!lab.ai) { element(page, 'p', 'AI is unavailable. Check the provider configuration and workspace permissions.', 'notice'); }
+		const log = element(page, 'div', '', 'conversation');
+		for (const line of this.history) {
+			element(log, 'strong', line.role === 'user' ? 'You' : 'Vision AI');
+			element(log, 'p', line.content);
+		}
+		const mode = element(page, 'select');
+		mode.setAttribute('aria-label', 'AI mode');
+		for (const label of ['Ask', 'Plan', 'Agent']) { element(mode, 'option', label); }
+		const input = element(page, 'textarea');
+		input.placeholder = 'Ask Vision AI';
+		input.maxLength = 16000;
+		button(page, 'Attach selection', () => {
+			const editor = this.instantiationService.invokeFunction(a => a.get(ICodeEditorService).getActiveCodeEditor());
+			const selection = editor?.getSelection();
+			const text = selection && editor?.getModel()?.getValueInRange(selection);
+			if (!text) { throw new Error('Select text in the editor first.'); }
+			if (input.value.length + text.length > 15996) { throw new Error('Choose a shorter selection.'); }
+			input.value += '\n\n' + text;
+		});
+		const send = button(page, 'Send to Vision AI', async () => {
+			if (!input.value.trim()) { return; }
+			const user: Message = { role: 'user', content: input.value };
+			const reply = await request<{ choices: { message: Message }[] }>('/editor-ai/chat',
+				{ messages: [...this.history.slice(-12), user], stream: false },
+				{ 'X-Workspace-Id': String(lab.workspace), 'X-Ai-Mode': ['CHAT', 'PLAN', 'AGENT'][mode.selectedIndex] });
+			const answer = reply.choices?.[0]?.message?.content;
+			if (!answer) { throw new Error('The provider returned an empty response.'); }
+			this.history.push(user, { role: 'assistant', content: answer });
+			if (page.parentElement === this.content) { await this.showTab('agent'); }
+		}, 'primary');
+		send.disabled = !lab.ai;
+		element(page, 'h4', 'Pending reviews');
+		button(page, 'Refresh reviews', () => this.showTab('agent'));
+		const reviews = await request<Review[]>('/editor-ai/pending?workspace_id=' + lab.workspace);
+		if (!reviews.length) { element(page, 'p', 'No changes awaiting review.'); }
+		for (const review of reviews) {
+			element(page, 'strong', review.file_path);
+			element(page, 'pre', review.diff);
+			for (const decision of ['approve', 'reject']) {
+				if (decision === 'approve' && !review.diff) { continue; }
+				button(page, decision === 'approve' ? 'Apply reviewed change' : 'Reject', async () => {
+					await request('/editor-ai/' + review.id + '/' + decision, {});
+					await this.showTab('agent');
+				});
+			}
+		}
+	}
+}
+
+const containerId = 'workbench.view.vision';
+const viewId = 'vision.studio';
+const title = localize2('vision.title', 'vision.dev');
+const container = Registry.as<IViewContainersRegistry>(Extensions.ViewContainersRegistry).registerViewContainer({
+	id: containerId, title, icon: Codicon.layers, order: 1,
+	ctorDescriptor: new SyncDescriptor(ViewPaneContainer, [containerId, { mergeViewWithContainerWhenSingleView: true }]),
+	storageId: containerId
+}, ViewContainerLocation.AuxiliaryBar, { isDefault: true });
+Registry.as<IViewsRegistry>(Extensions.ViewsRegistry).registerViews([{
+	id: viewId, name: title, ctorDescriptor: new SyncDescriptor(VisionPane), canMoveView: true,
+	canToggleVisibility: false, containerIcon: Codicon.layers
+}], container);
+for (const tab of Object.keys(tabs) as Tab[]) {
+	registerAction2(class extends Action2 {
+		constructor() {
+			const title = 'vision.dev: ' + tabs[tab];
+			super({ id: 'vision.' + tab, title: { value: title, original: title }, f1: true,
+				keybinding: tab === 'agent' ? { weight: KeybindingWeight.WorkbenchContrib, primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyI } : undefined
+			});
+		}
+		override async run(accessor: ServicesAccessor) {
+			const view = await accessor.get(IViewsService).openView<VisionPane>(viewId, true);
+			await view?.showTab(tab);
+		}
+	});
+}
+
+class VisionStatus extends Disposable {
+	constructor(@IStatusbarService status: IStatusbarService) {
+		super();
+		this._register(status.addEntry({
+			name: 'vision.dev', text: '$(layers) vision.dev', ariaLabel: 'Open vision.dev workspace chat',
+			tooltip: 'Open chat, video, cloud files and Vision AI', command: 'vision.chat'
+		}, 'vision.studio.status', StatusbarAlignment.LEFT, 1000));
+	}
+}
+registerWorkbenchContribution2('vision.studio.status', VisionStatus, WorkbenchPhase.AfterRestored);

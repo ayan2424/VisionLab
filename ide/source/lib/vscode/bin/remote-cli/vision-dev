@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+root="$(dirname "$(dirname "$(dirname "$(readlink -f "$0")")")")"
+node="$root/../node"
+version=$("$node" -p "require(process.argv[1]).version" "$root/product.json")
+commit=$("$node" -p "require(process.argv[1]).commit" "$root/product.json")
+exec "$node" "$root/out/server-cli.js" vision.dev "$version" "$commit" vision-dev "$@"

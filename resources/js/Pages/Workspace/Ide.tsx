@@ -146,9 +146,9 @@ export default function WorkspaceIde({
     }, [workspace.slug]);
 
     const steps = [
-        'Allocating isolated crun container & persistent volume',
-        'Evaluating .vision/dev.nix & verifying SHA-256 extensions',
-        'Attaching live browser VS Code session',
+        'Preparing your workspace and saved files',
+        'Checking the editor connection',
+        'Opening vision.dev',
     ];
 
     return (
@@ -218,9 +218,9 @@ export default function WorkspaceIde({
                     <iframe
                         id="vscode-frame"
                         src={ideUrl}
-                        title={`VisionLab IDE — ${workspaceName}`}
+                        title={`vision.dev — ${workspaceName}`}
                         className="h-[calc(100vh-40px)] w-full border-0"
-                        allow="clipboard-read; clipboard-write"
+                        allow="clipboard-read; clipboard-write; camera; microphone; fullscreen; display-capture"
                     />
                 ) : (
                     <div className="flex h-full items-center justify-center p-6">

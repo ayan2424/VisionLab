@@ -1,0 +1,21 @@
+{
+ "nameShort": "vision.dev",
+ "nameLong": "vision.dev",
+ "applicationName": "vision-dev",
+ "serverApplicationName": "vision-dev",
+ "licenseName": "MIT",
+ "licenseFileName": "LICENSE.txt",
+ "dataFolderName": ".vision-dev",
+ "sharedDataFolderName": ".vision-dev-shared",
+ "serverDataFolderName": ".vision-dev-server",
+ "quality": "stable",
+ "urlProtocol": "vision-dev",
+ "enableTelemetry": false,
+ "builtInExtensions": [],
+ "builtInExtensionsEnabledWithAutoUpdates": [],
+ "onboardingKeymaps": [],
+ "onboardingThemes": [],
+ "sessionsWindowAllowedExtensions": [],
+ "trustedExtensionAuthAccess": [],
+ "extensionPointExtensionKind": { "typescriptServerPlugins": ["workspace"] }
+}

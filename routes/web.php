@@ -68,6 +68,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/editor-access/{port}', [\App\Http\Controllers\WorkspaceController::class, 'editorAccess'])->whereNumber('port');
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
+    // The native workbench uses the portal session and CSRF middleware. Never
+    // provision an API token or a provider credential in a project container.
+    Route::prefix('editor-ai')->middleware('throttle:ai')
+        ->controller(\App\Http\Controllers\Api\AiController::class)->group(function () {
+            Route::post('/chat', 'chatCompletions');
+            Route::get('/pending', 'pendingPatches');
+            Route::post('/{patch}/approve', 'approvePatch')->whereNumber('patch');
+            Route::post('/{patch}/reject', 'rejectPatch')->whereNumber('patch');
+        });
+
     // ── Portal-Wide Vision AI Copilot ──────────────────────────────────
     Route::post('/api/portal-ai/chat', [\App\Http\Controllers\PortalAiController::class, 'chat'])
         ->middleware('throttle:30,1')

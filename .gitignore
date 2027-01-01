@@ -43,3 +43,6 @@ index.html
 *.vsix
 
 /public/build/
+
+# Locally compiled editor release
+/docker/workspace/vision-dev/

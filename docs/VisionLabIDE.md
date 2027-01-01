@@ -1,48 +1,41 @@
-# Native Code-Server Rebranding & Nix Integration Plan
+# vision.dev release guide
 
-This plan outlines the deep source-level modifications required for VisionLab IDE v1.0, ensuring absolute native governance, custom dark orange aesthetics, and restrictive, template-driven Nix environments.
+The portal runs directly on the host. Docker runs the editor and initializes its project volume. The preview is intended for a single trusted owner. See [the portal instructions](../README.md) for the gateway, worker and host database.
 
-## User Review Required
-> [!IMPORTANT]
-> Compiling `code-server` natively from source takes approximately 20-30 minutes and requires significant server resources (CPU/RAM). Please review the plan below and confirm if you want me to initiate the source fork and build process now.
+## Source and updates
 
-## Proposed Architecture
+The Linux x64 build uses the following source revisions.
 
-1. **Source Code Forking & Branding Injection (Phase 4 Directive)**
-    - Clone the official `coder/code-server` repository directly onto the server/local workspace.
-    - Traverse the source (specifically `lib/vscode`) to replace all instances of "Visual Studio Code" and "Code-Server" with **VisionLab IDE**.
-    - Overwrite default SVGs, favicons, and manifest files with VisionLab native assets.
-    - **Security & Origin Policy Relaxation:** Modify the hardcoded Content Security Policy (CSP) and Origin policies in the latest VS Code source. This will natively allow seamless `<iframe>` embedding within VisionLab's dashboard and fix strict ServiceWorker / CORS blocking without relying on fragile reverse-proxy hacks.
+| Component | Revision |
+| --- | --- |
+| coder/code-server v4.151.0 | `65ea9ef6762a592e3cf1bf0d5ca810d8d86b86f4` |
+| microsoft/vscode 1.151.0 | `b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97` |
 
-2. **Native Dark Orange Theme Injection**
-    - Modify the default VS Code theme declarations natively within the `src/vs/workbench/browser/parts/` directories.
-    - Inject the VisionLab `#f97316` (Dark Orange) aesthetic into the base UI tokens so that it becomes the immutable default theme.
+Maintain the complete changed files under [ide/source](../ide/source). The build checks out both repositories, checks the two commit IDs and expands unchanged upstream files alongside the maintained sources. It skips the upstream patch series and postinstall hooks. The server is compiled with TypeScript. The browser workbench, workers, extension host and server core are bundled from source with the upstream server-web build. The matching release archive supplies Node, dependency trees and selected unmodified language extensions. The script checks the archive SHA-256 and excludes both prebuilt editor output trees, Copilot, GitHub sign-in and GitHub integration. Git source control remains available.
 
-3. **Welcome Page & Content Revamp**
-    - Overwrite `welcomePage.ts` and associated markdown resources to show VisionLab-specific onboarding content.
-    - Remove native VS Code telemetry and upstream sync popups.
+Use Linux x64 with Node 24.22.3, pnpm 12.26.0, Git, Bash, jq, curl, GNU tar and coreutils. Use a fresh output directory for each revision.
 
-4. **Nix Integration & Workspace Templates (Phase 3 Directive)**
-    - **Workspace Templates Definition:** As per `FRD-CLS-006` and `feature_matrix.md`, Workspace Templates are pre-configured environments (e.g., Python, Laravel, Node.js) that instructors select when creating assignments. 
-    - **Nix-Powered Environments:** Instead of building dozens of heavy Docker images, we will use Nix (`dev.nix`) templates. When a student spawns an IDE for an assignment, the system will inject the instructor's chosen Nix template (e.g., `laravel.nix`), which natively resolves the exact packages (PHP, Composer) required.
-    - **Sandbox Enforcement:** The IDE terminal will strictly drop users into this `nix-shell` environment. `apt` and `apt-get` commands will be explicitly forbidden (aliased/blocked) to ensure students cannot break out of their assigned templates or install unauthorized tools.
+```sh
+scripts/build-code-server.sh "$HOME/releases/vision-dev-01"
+```
 
-5. **Deep Backend Controls (Admin & Teacher Panel)**
-    - Inject an internal REST/WebSocket bridge natively into the IDE's Extension Host.
-    - This will allow the backend to send signals directly to the IDE (e.g., forcefully installing a required class extension, blocking a process, or broadcasting teacher announcements directly inside the IDE shell).
+The script prints the temporary build directory. Keep the output outside the portal public directory. The packaged server includes upstream copyright and third-party notices. The launcher disables automatic update checks and telemetry. The workbench uses its own welcome content and Midnight theme. The upstream update endpoint is unregistered. For each upgrade review upstream security fixes and compare every maintained source file against its new counterpart. Update both commit pins, the dependency archive URL, checksum and release version together. Rebuild and run the acceptance tests before switching a workspace.
 
-6. **Compilation & Docker Image Generation**
-    - Run the `yarn build` and `yarn build:vscode` pipelines.
-    - Package the compiled artifacts into a new, immutable Docker image (`visionlab-ide-1.0.0`) which will be used by all spawned workspaces.
+## Runtime
 
-## Verification Plan
+For a local release, set VISIONLAB_IDE_ENGINE=vision-dev, VISIONLAB_IDE_GATEWAY=true, VISIONLAB_CONTAINER_IMAGE=node:22-bookworm-slim and VISIONLAB_CODE_SERVER_PATH to the absolute release directory. The manager mounts this directory read-only. To package an image with the Nix profile, build into docker/workspace/vision-dev, run `docker build -t visionlab/workspace:vision-dev docker/workspace`, then use that image with the same engine and gateway and omit VISIONLAB_CODE_SERVER_PATH. The separate Nix image needs a build and smoke test on the target host.
 
-### Automated Tests
-- Build verification tests: `yarn test:unit` inside the compiled source.
-- Container security check: Verify `apt` is blocked and `nix` is the sole package manager.
+The gateway strips inbound forwarding headers and generates the editor base path from the authorized port. It checks the Laravel session, running workspace and access policy on HTTP and WebSocket requests. It revalidates open editor sockets every 20 seconds. Keep the raw editor listener on loopback and prohibit traffic between IDE containers. The editor does not prompt for another password behind this gateway. A guest or unrelated user should get 403. For an authorized 403, check the session, workspace status, container mapping, forwarded host and browser Origin. Inspect a CSP failure separately in the console. Do not disable origin checks, workspace trust or the browser policy.
 
-### Manual Verification
-- Deploy a test workspace using the new image.
-- Verify the "VisionLab IDE" text appears in the "About" dialog.
-- Verify the Dark Orange theme is active by default.
-- Attempt to install a package via `apt` (should fail) and then via `dev.nix` (should succeed).
+## Native tools
+
+The workbench contribution lives in `lib/vscode/src/vs/workbench/contrib/vision/browser`. Select vision.dev in the status bar or use the command palette. The right panel offers workspace chat, saved files, video and Vision AI. Chat loads the latest messages, then polls while visible. Cloud opens files in the editor. AI requests use the portal's existing provider and approval pipeline through session-authenticated routes. Select text and attach it explicitly for code context. Reviews require server-side write permission. A configured AI provider and a JWT-enabled meeting host are required to exercise live generation and calls. The browser never receives a provider secret.
+
+## Release checks and rollback
+
+1. Run the portal TypeScript check, asset build and PHP tests against a disposable database. Run the editor build including its targeted TypeScript check.
+2. Confirm unauthenticated access and unrelated accounts are denied. Open a personal lab as its owner. Check the workbench assets and both editor sockets, then open a saved file through Cloud.
+3. Save a file, record its hash, recreate the editor using the same project volume and compare hashes. Verify chat history with a second session. Check disabled services, then exercise AI proposal review and video on a configured host.
+4. Retain the previous release and a backup of the database and volumes. Stop only the old editor container, select the new release and reopen the same workspace. To roll back, restore the prior release path and matching engine and recreate the container. Never delete the project volume during a switch.
+
+The private preview shares an origin with the portal. Use trusted projects only. Production rollout requires a dedicated isolation design for untrusted projects, enforceable resource limits, external service validation and full browser coverage. The optional Microsoft VSDA web assets are absent from the open-source dependency archive. Their requests can return 404. No signature check is patched.

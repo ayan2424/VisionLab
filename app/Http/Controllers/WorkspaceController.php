@@ -155,7 +155,12 @@ class WorkspaceController extends Controller
         $workspace = Workspace::where('port', $port)->where('status', 'running')->whereNotNull('container_id')->firstOrFail();
         $this->authorize('access', $workspace);
 
-        return response()->json(['workspace' => $workspace->id])->header('Cache-Control', 'private, no-store');
+        return response()->json([
+            'workspace' => $workspace->id,
+            'slug' => $workspace->slug,
+            'ai' => $workspace->permitsAi() && filled(config('visionlab.ai.api_key')),
+            'video' => WorkspaceCallController::enabled($workspace),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /** Ping workspace status */

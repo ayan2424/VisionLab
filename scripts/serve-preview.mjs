@@ -69,6 +69,10 @@ function upstream(req, match, realtime = false) {
     }
     Object.assign(headers, forwarded(req));
     if (match || realtime) {
+        // Generate the external base path here. Never trust client-supplied
+        // forwarded headers when the editor creates its asset and socket URLs.
+        if (match) headers['x-forwarded-prefix'] = match[0].slice(0, -1);
+        delete headers['x-original-host'];
         delete headers.cookie;
         delete headers.authorization;
         delete headers['x-xsrf-token'];

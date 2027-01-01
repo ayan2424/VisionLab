@@ -1,0 +1,5 @@
+{
+ "name":"vision.dev", "short_name":"vision.dev", "display":"standalone",
+ "theme_color":"#0a0a0a", "background_color":"#0a0a0a",
+ "icons":[{"src":"code-192.png","type":"image/png","sizes":"192x192"},{"src":"code-512.png","type":"image/png","sizes":"512x512"}]
+}

@@ -1,0 +1,20 @@
+.vision-studio { height:100%; overflow:auto; color:var(--vscode-foreground); }
+.vision-studio nav { display:flex; position:sticky; top:0; padding:6px; background:var(--vscode-sideBar-background); border-bottom:1px solid var(--vscode-sideBar-border); flex-wrap:wrap; }
+.vision-studio button, .vision-studio textarea, .vision-studio select { font:inherit; cursor:pointer; color:inherit; border:1px solid var(--vscode-input-border); border-radius:6px; padding:7px; background:var(--vscode-input-background); margin:3px 0; }
+.vision-studio nav button { flex:auto; padding:8px 4px; border:none; background:transparent; font-size:12px; }
+.vision-studio button:hover, .vision-studio button.selected { background:var(--vscode-list-activeSelectionBackground); color:var(--vscode-textLink-foreground); }
+.vision-studio .page { padding:15px; overflow-wrap:anywhere; }
+.vision-studio .label { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--vscode-textLink-foreground); }
+.vision-studio h3 { font-size:20px; letter-spacing:-.4px; margin:8px 0; font-weight:600; }
+.vision-studio p { line-height:1.5; white-space:pre-wrap; color:var(--vscode-descriptionForeground); }
+.vision-studio .notice { border-left:2px solid var(--vscode-textLink-foreground); padding-left:10px; }
+.vision-studio textarea, .vision-studio select, .vision-studio .primary, .vision-studio .file { width:100%; box-sizing:border-box; }
+.vision-studio textarea { min-height:95px; resize:vertical; cursor:text; }
+.vision-studio .primary { background:var(--vscode-button-background); color:var(--vscode-button-foreground); font-weight:600; }
+.vision-studio button:disabled { opacity:.6; cursor:default; }
+.vision-studio .file { text-align:left; overflow-wrap:anywhere; }
+.vision-studio .conversation { max-height:42vh; overflow:auto; margin:12px 0; }
+.vision-studio strong { display:block; margin:10px 0 4px; }
+.vision-studio pre { white-space:pre-wrap; overflow:auto; }
+.vision-studio .failure { color:var(--vscode-errorForeground); }
+.vision-studio iframe { width:100%; height:50vh; border:none; }
