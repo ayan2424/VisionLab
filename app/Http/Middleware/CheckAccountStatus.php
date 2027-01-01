@@ -20,7 +20,10 @@ class CheckAccountStatus
     {
         $user = $request->user();
 
-        if ($user && $user->isSuspended()) {
+        $revoked = $user && $request->hasSession() && ! ($user->currentAccessToken() instanceof \Laravel\Sanctum\PersonalAccessToken)
+            && (int) $request->session()->get('account_version', 0) !== (int) $user->session_version;
+
+        if ($user && ($user->isSuspended() || $revoked)) {
             if (!$request->hasSession()) {
                 return response()->json(['message' => 'Account suspended.'], 403);
             }
@@ -30,7 +33,7 @@ class CheckAccountStatus
 
             return redirect()->route('login')->with(
                 'status',
-                'Your account has been suspended. Please contact an administrator.'
+                $revoked ? 'Your session was revoked. Please sign in again.' : 'Your account has been suspended. Please contact an administrator.'
             );
         }
 

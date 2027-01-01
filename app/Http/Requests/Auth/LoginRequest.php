@@ -30,6 +30,7 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
+            'code' => ['nullable', 'string', 'max:32'],
         ];
     }
 
@@ -42,8 +43,18 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $needsCode = false;
+        $allowed = function ($account) use (&$needsCode) {
+            if (!$account->mfa_secret) return true;
+            $needsCode = !app(\App\Services\AccountSecurity::class)->verify($account, (string) $this->input('code'));
+            return !$needsCode;
+        };
+        if (! Auth::attemptWhen($this->only('email', 'password'), $allowed, $this->boolean('remember') && !$this->filled('code'))) {
             RateLimiter::hit($this->throttleKey());
+
+            if ($needsCode) {
+                throw ValidationException::withMessages(['code' => 'Enter a fresh authenticator code or your one-time recovery code.']);
+            }
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),

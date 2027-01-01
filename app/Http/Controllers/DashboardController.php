@@ -26,6 +26,10 @@ class DashboardController extends Controller
             return $this->instructorDashboard($user);
         }
 
+        if (!$user->isStudent()) {
+            return redirect()->route('profile.edit')->with('status', 'Contact your campus administrator to assign a learning or teaching role.');
+        }
+
         return $this->studentDashboard($user);
     }
 

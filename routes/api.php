@@ -4,11 +4,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AiConfigController;
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+Route::middleware(['auth:sanctum', 'account.active', 'verified'])->get('/user', function (Request $request) {
     return $request->user();
 });
 
-Route::middleware(['auth:sanctum', 'throttle:push'])->post('/push-subscriptions', [\App\Http\Controllers\PushSubscriptionController::class, 'store']);
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'throttle:push'])->post('/push-subscriptions', [\App\Http\Controllers\PushSubscriptionController::class, 'store']);
 
 
 
@@ -17,7 +17,7 @@ Route::middleware(['auth:sanctum', 'throttle:push'])->post('/push-subscriptions'
 | Workspace File I/O API (Phase 2)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth:sanctum', 'throttle:file-api'])
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'throttle:file-api'])
     ->prefix('workspace/{slug}')->name('api.workspace.')->group(function () {
     Route::get('/files',       [\App\Http\Controllers\WorkspaceFileController::class, 'list'])
         ->name('files');
@@ -55,13 +55,13 @@ Route::post('/workspace/{slug}/trigger-rebuild', function(Request $request, $slu
 | AI Agent API (Phase 4 - Continue Integration)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth:sanctum', 'throttle:ai'])
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'throttle:ai'])
     ->prefix('ai/v1')->name('api.ai.')->group(function () {
     Route::post('/chat/completions', [\App\Http\Controllers\Api\AiController::class, 'chatCompletions'])
         ->name('chat.completions');
 });
 
-Route::middleware(['auth:sanctum', 'throttle:ai'])
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'throttle:ai'])
     ->prefix('ai/patches')->name('api.ai.patches.')->group(function () {
     Route::get('/pending', [\App\Http\Controllers\Api\AiController::class, 'pendingPatches'])
         ->name('pending');
@@ -74,7 +74,7 @@ Route::middleware(['auth:sanctum', 'throttle:ai'])
         ->name('execute-plan');
 });
 
-Route::middleware(['auth:sanctum'])->post('/ai/execute', function (Illuminate\Http\Request $request) {
+Route::middleware(['auth:sanctum', 'account.active', 'verified'])->post('/ai/execute', function (Illuminate\Http\Request $request) {
     return response()->json(['error' => 'Direct writing/execution is forbidden.'], 403);
 });
 
@@ -93,7 +93,7 @@ Route::get('/health', [\App\Http\Controllers\HealthController::class, 'check']);
 | VisionGuard Telemetry API (Phase 9)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth:sanctum'])->prefix('visionguard')->name('api.visionguard.')->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'verified'])->prefix('visionguard')->name('api.visionguard.')->group(function () {
     Route::post('/log', [\App\Http\Controllers\VisionGuardController::class, 'logEvent'])->name('log');
     Route::get('/forensics', [\App\Http\Controllers\VisionGuardController::class, 'getForensics'])->name('forensics');
 });
@@ -105,7 +105,7 @@ Route::post('/webhook/deploy', [\App\Http\Controllers\WebhookController::class, 
 | Extension Registry API (Phase 4)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth:sanctum'])->prefix('extensions')->name('api.extensions.')->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'verified'])->prefix('extensions')->name('api.extensions.')->group(function () {
     Route::get('/', function () {
         return response()->json(\App\Models\Extension::where('is_active', true)->get()->map(function ($ext) {
             return [
@@ -128,7 +128,7 @@ Route::middleware(['auth:sanctum'])->prefix('extensions')->name('api.extensions.
         ->name('metadata');
 });
 
-Route::middleware(['auth:sanctum', 'account.active', 'throttle:30,1'])
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'throttle:30,1'])
     ->prefix('workspace/{workspace:slug}/video')
     ->controller(\App\Http\Controllers\WorkspaceCallController::class)->group(function () {
         Route::get('/status', 'status');
@@ -136,7 +136,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'throttle:30,1'])
         Route::post('/end', 'end');
     });
 
-Route::middleware(['auth:sanctum', 'account.active', 'throttle:30,1'])
+Route::middleware(['auth:sanctum', 'account.active', 'verified', 'throttle:30,1'])
     ->prefix('workspace/{workspace:slug}/chat')
     ->controller(\App\Http\Controllers\WorkspaceChatController::class)->group(function () {
         Route::get('/', 'index');

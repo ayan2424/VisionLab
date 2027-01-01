@@ -42,6 +42,7 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->put('account_version', (int) Auth::user()->session_version);
 
         // Update streak & Gamification
         $user = Auth::user();

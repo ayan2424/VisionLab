@@ -5,6 +5,7 @@ import { PortalLayout } from '@/layouts/PortalLayout';
 import { SpotlightSurface } from '@/components/ui/Primitives';
 
 interface ProfileEditProps {
+    mfa: { enabled: boolean; setup: string | null; backup: string | null };
     user: {
         id: number;
         name: string;
@@ -14,7 +15,13 @@ interface ProfileEditProps {
     };
 }
 
-export default function ProfileEdit({ user }: ProfileEditProps) {
+export default function ProfileEdit({ user, mfa }: ProfileEditProps) {
+    const security = useForm({ current_password: '', code: '' });
+    const secure = (url: string) => security.post(url, {
+        preserveScroll: true,
+        onFinish: () => security.reset(),
+    });
+    const staff = ['admin', 'instructor'].includes(user.role);
     const profileForm = useForm({
         name: user.name,
         email: user.email,
@@ -33,6 +40,36 @@ export default function ProfileEdit({ user }: ProfileEditProps) {
     return (
         <PortalLayout title="Account Settings" pageTitle="Profile & Security">
             <div className="mx-auto max-w-3xl space-y-6">
+                <SpotlightSurface className="space-y-4 p-6">
+                    <h2 className="font-display text-lg font-semibold">Account security</h2>
+                    {staff && <p className="text-sm text-vl-ink-secondary">
+                        {mfa.enabled ? 'Two-step verification is on. Use a new code each time you sign in.' : 'Add an authenticator app to protect your staff account.'}
+                    </p>}
+                    {mfa.setup && <div className="space-y-2 text-sm">
+                        <p>Enter this setup key in your authenticator app, then confirm the six-digit code within 10 minutes.</p>
+                        <code className="block break-all rounded-xl bg-vl-bg p-3">{mfa.setup}</code>
+                    </div>}
+                    {mfa.backup && <div role="status" className="space-y-2 text-sm">
+                        <p>Save this single-use recovery code now. Using it to sign in resets your authenticator and revokes other sessions.</p>
+                        <code className="block break-all rounded-xl bg-vl-bg p-3">{mfa.backup}</code>
+                    </div>}
+                    <label className="block text-sm">Current password for security changes
+                        <input type="password" autoComplete="current-password" value={security.data.current_password}
+                            onChange={e => security.setData('current_password', e.target.value)} className="vl-input mt-2 w-full" />
+                    </label>
+                    {(mfa.enabled || mfa.setup) && <label className="block text-sm">Authenticator code
+                        <input autoComplete="one-time-code" value={security.data.code}
+                            onChange={e => security.setData('code', e.target.value)} className="vl-input mt-2 w-full" />
+                    </label>}
+                    {Object.values(security.errors).map(error => <p role="alert" key={error} className="text-sm text-rose-500">{error}</p>)}
+                    <div className="flex flex-wrap gap-3">
+                        {staff && <button className="vl-btn-primary" disabled={security.processing}
+                            onClick={() => secure('/profile/mfa/' + (mfa.enabled ? 'disable' : mfa.setup ? 'confirm' : 'start'))}>
+                            {mfa.enabled ? 'Disable authenticator' : mfa.setup ? 'Confirm code' : 'Set up authenticator'}
+                        </button>}
+                        <button className="vl-btn-secondary" disabled={security.processing} onClick={() => secure('/profile/revoke')}>Sign out everywhere and revoke tokens</button>
+                    </div>
+                </SpotlightSurface>
                 {/* Profile Details */}
                 <SpotlightSurface accent="sky" className="!rounded-2xl p-7 space-y-5">
                     <div className="flex items-center gap-3">

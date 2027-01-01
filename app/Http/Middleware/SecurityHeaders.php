@@ -24,7 +24,12 @@ class SecurityHeaders
             $response->header('X-Frame-Options', 'SAMEORIGIN');
             $response->header('X-XSS-Protection', '1; mode=block');
             $response->header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
-            $response->header('Referrer-Policy', 'strict-origin-when-cross-origin');
+            if ($request->is('setup/*', 'profile', 'u/*', 'reset-password/*')) {
+                $response->header('Referrer-Policy', $request->is('profile') ? 'same-origin' : 'no-referrer');
+                $response->header('Cache-Control', 'private, no-store');
+            } else {
+                $response->header('Referrer-Policy', 'strict-origin-when-cross-origin');
+            }
             $video = \App\Http\Controllers\WorkspaceCallController::configured()
                 ? 'https://'.config('visionlab.jitsi.domain') : '';
             $origin = $video ? '"'.$video.'"' : '';

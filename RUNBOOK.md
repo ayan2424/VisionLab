@@ -102,3 +102,11 @@ scripts/restore.sh /encrypted/backups/snapshot-01 --project visionlab --key-file
 5. Compare migration history, roster counts, saved source, submission revisions, grades and private recording checksums. Recreate lab containers against the restored volumes and reconcile queued work before reopening traffic. Test user sign-in and a new submission. Record elapsed time, latest recovered receipt and any gap. If validation fails, keep writes paused and return to the prior known-good host.
 
 Before any upgrade, take and rehearse a backup of populated data. The July 13 migration now preserves legacy tables in place. If the old version already ran, recover the pre-upgrade backup into a separate database and reconcile missing records there before any controlled merge. Recreating an empty table cannot restore records.
+
+### 4.4 Accounts and existing imports
+
+New course imports create seven-day invitations. Students set their own passwords through single-use signed links. Existing verified students accept on their dashboard. Configure a trusted APP_URL, real mail transport and queue workers before using external invitations. A local mail log is for disposable data only.
+
+Historical rows do not identify their import source. Reconcile approved rosters with account IDs privately. Check that the owner controls the mailbox and recovery works. Use php artisan accounts:retire-import ID in dry-run mode for one reviewed record, then repeat with --apply to invalidate its password, sessions and API tokens. The owner can use Forgot password. No automatic bulk reset is performed.
+
+Students use the course dashboard, instructors manage their own courses and administrators manage the campus. Subscribers land on account settings pending role assignment. Staff can enable authenticator verification under Account Settings. Store the single-use recovery code securely. Recovery resets authenticator enrollment and revokes other sessions. Set up a new authenticator immediately afterwards. Protect the application key and keep server clocks synchronized.

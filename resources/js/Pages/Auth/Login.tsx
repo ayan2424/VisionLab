@@ -16,13 +16,14 @@ export default function Login({
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
+        code: '',
         remember: false,
     });
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
         post('/login', {
-            onFinish: () => reset('password'),
+            onFinish: () => reset('password', 'code'),
         });
     };
 
@@ -89,6 +90,15 @@ export default function Login({
                         />
                         {errors.password && <p className="mt-1.5 text-xs text-rose-400">{errors.password}</p>}
                     </div>
+
+                    <details open={!!errors.code}>
+                        <summary className="cursor-pointer text-sm text-vl-ink-secondary">Use an authenticator or recovery code</summary>
+                        <label className="mt-3 block text-sm">Security code
+                            <input className="vl-input mt-2 w-full" autoComplete="one-time-code" maxLength={32}
+                                value={data.code} onChange={e => setData('code', e.target.value)} />
+                        </label>
+                        {errors.code && <p role="alert" className="mt-2 text-sm text-rose-500">{errors.code}</p>}
+                    </details>
 
                     <label className="flex items-center gap-2.5 text-xs text-vl-ink-secondary cursor-pointer select-none">
                         <input

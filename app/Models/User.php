@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -26,6 +26,7 @@ class User extends Authenticatable
     ];
 
     protected $hidden = [
+        'mfa_secret', 'mfa_last_step', 'mfa_recovery', 'session_version',
         'portfolio_key', 'portfolio_projects', 'portfolio_activity',
         'password',
         'remember_token',
@@ -36,6 +37,9 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'mfa_secret' => 'encrypted',
+            'session_version' => 'integer',
+            'mfa_last_step' => 'integer',
             'portfolio_projects' => 'array',
             'portfolio_activity' => 'boolean',
             'email_verified_at' => 'datetime',

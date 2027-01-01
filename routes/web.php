@@ -170,6 +170,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     // ── Profile ────────────────────────────────────────────────────────
+    Route::post('/profile/revoke', [\App\Http\Controllers\Auth\AccountSecurityController::class, 'revoke'])->middleware('throttle:5,1');
+    Route::post('/profile/mfa/{action}', [\App\Http\Controllers\Auth\AccountSecurityController::class, 'mfa'])
+        ->whereIn('action', ['start', 'confirm', 'disable'])->middleware('throttle:6,1');
     Route::put('/profile/portfolio', [\App\Http\Controllers\PublicProfileController::class, 'update']);
     Route::get('/profile/dashboard', [ProfileController::class, 'index'])  ->name('profile.index');
     Route::get('/profile',    [ProfileController::class, 'edit'])  ->name('profile.edit');

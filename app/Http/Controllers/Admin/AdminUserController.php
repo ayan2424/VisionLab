@@ -113,7 +113,19 @@ class AdminUserController extends Controller
             'student_id' => 'nullable|string|unique:users,student_id,' . $user->id,
         ]);
 
-        $user->update($validated);
+        if ($user->id === auth()->id() && ($validated['status'] !== 'active' || $validated['role'] !== 'admin')) {
+            return back()->withErrors(['status' => 'Another administrator must change your access.']);
+        }
+        $user->fill($validated);
+        $changedAccess = $user->isDirty(['email', 'role', 'status']);
+        $emailChanged = $user->isDirty('email');
+        if ($emailChanged) $user->email_verified_at = null;
+        if ($changedAccess) $user->portfolio_key = null;
+        $user->save();
+        if ($changedAccess) {
+            app(\App\Services\AccountSecurity::class)->revoke($user);
+            if ($user->isSuspended()) \App\Jobs\WorkspaceSuspendedUser::dispatch($user->id);
+        }
 
         return redirect()->route('admin.users.index')
                          ->with('success', "User {$user->name} updated.");
@@ -125,7 +137,7 @@ class AdminUserController extends Controller
             return back()->withErrors(['error' => 'You cannot suspend yourself.']);
         }
         $user->update(['status' => 'suspended']);
-        $user->tokens()->delete();
+        app(\App\Services\AccountSecurity::class)->revoke($user);
         \App\Jobs\WorkspaceSuspendedUser::dispatch($user->id);
 
         return back()->with('success', "{$user->name} has been suspended, API tokens revoked, and running workspaces scheduled to stop.");
@@ -152,7 +164,8 @@ class AdminUserController extends Controller
             return back()->withErrors(['error' => 'You cannot impersonate yourself.']);
         }
 
-        session(['impersonator_id' => auth()->id()]);
+        abort_unless($user->isStudent() && $user->isActive() && $user->hasVerifiedEmail(), 403);
+        session(['impersonator_id' => auth()->id(), 'admin_version' => (int) auth()->user()->session_version, 'account_version' => (int) $user->session_version]);
         auth()->login($user);
 
         return redirect()->route('dashboard')->with('success', "You are now impersonating {$user->name}.");
@@ -165,7 +178,8 @@ class AdminUserController extends Controller
             session()->forget('impersonator_id');
             
             $admin = User::find($adminId);
-            if ($admin) {
+            if ($admin && $admin->isAdmin() && $admin->isActive() && (int) $admin->session_version === session()->pull('admin_version')) {
+                session(['account_version' => (int) $admin->session_version]);
                 auth()->login($admin);
                 return redirect()->route('admin.users.index')->with('success', 'Welcome back. Impersonation stopped.');
             }

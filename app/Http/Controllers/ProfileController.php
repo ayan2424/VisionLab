@@ -69,7 +69,16 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $pending = session('mfa_enrollment');
+        if ($request->session()->has('impersonator_id')) {
+            $pending = null;
+        }
         return Inertia::render('Profile/Edit', [
+            'mfa' => [
+                'enabled' => (bool) $request->user()->mfa_secret,
+                'setup' => $pending && $pending['id'] === $request->user()->id && $pending['expires'] > now()->timestamp ? $pending['secret'] : null,
+                'backup' => session('mfa_backup'),
+            ],
             'user' => $request->user(),
         ]);
     }
