@@ -5,7 +5,7 @@ This document details the operational procedures for deploying, maintaining, mon
 ## 1. System Architecture
 
 VisionLab operates as a containerized microservice stack:
-- **visionlab-app**: PHP 8.3 FPM running Laravel 11.
+- **visionlab-app**: PHP 8.4 FPM running Laravel 12.
 - **visionlab-queue**: Laravel Horizon worker for asynchronous job processing.
 - **visionlab-reverb**: WebSocket server for real-time presence and AI cursor tracking.
 - **visionlab-scheduler**: Cron job container for scheduled commands.

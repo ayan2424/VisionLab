@@ -1,6 +1,6 @@
 # VisionLab
 
-VisionLab is a learning portal for coding labs. React and TypeScript render the public pages, authentication, dashboards, workspace frame and administration screens. Vite builds these assets. Laravel 11 handles routing, Inertia data, authorization, APIs, jobs, storage and the initial HTML document.
+VisionLab is a learning portal for coding labs. React and TypeScript render the public pages, authentication, dashboards, workspace frame and administration screens. Vite builds these assets. Laravel 12 handles routing, Inertia data, authorization, APIs, jobs, storage and the initial HTML document.
 
 ## Local portal
 
@@ -21,7 +21,7 @@ php artisan serve --host=127.0.0.1
 
 Use the setup key only once. Changing it later invalidates encrypted data. Start a worker with `php artisan queue:work` when the queue connection is asynchronous. Run `php artisan schedule:work` separately for background maintenance. Run `npm run dev` for hot reload. Offline fallback requires a production asset build and HTTPS or localhost.
 
-For isolated tests use `APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit`. Keep any example or seeded accounts in disposable development databases. Review old migrations before upgrading a populated environment. In particular, the July 13 cleanup drops several legacy tables. Export any existing recordings or chat history first.
+For isolated tests use `APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit`. Keep any example or seeded accounts in disposable development databases. Review old migrations before upgrading a populated environment. The revised July 13 migration preserves legacy records. See RUNBOOK.md for recovery drills and handling installations that previously ran the destructive version.
 
 ## What each integration requires
 

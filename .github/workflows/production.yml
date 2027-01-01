@@ -31,6 +31,8 @@ jobs:
 
       - name: Install Dependencies
         run: composer install -q --no-ansi --no-interaction --no-progress --prefer-dist
+      - name: Check locked PHP dependencies
+        run: composer audit --locked
 
       - name: Generate key
         run: php artisan key:generate
