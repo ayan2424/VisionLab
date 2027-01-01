@@ -1,10 +1,11 @@
 import React from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { Award, ExternalLink, Settings, Trophy, Zap } from 'lucide-react';
 import { PortalLayout } from '@/layouts/PortalLayout';
 import { SpotlightSurface } from '@/components/ui/Primitives';
 
 interface ProfileShowcaseProps {
+    portfolio: { key: string | null; projects: number[]; choices: Array<{ id: number; name: string; language: string }>; activity: boolean };
     user: {
         id: number;
         name: string;
@@ -23,6 +24,7 @@ interface ProfileShowcaseProps {
 }
 
 export default function ProfileIndex({
+    portfolio,
     user,
     badges,
     leaderboard,
@@ -30,6 +32,7 @@ export default function ProfileIndex({
     nextLevelXp,
     progressPercent,
 }: ProfileShowcaseProps) {
+    const share = useForm({ published: true, activity: portfolio.activity, projects: portfolio.projects });
     return (
         <PortalLayout title="Academic Showcase" pageTitle="Academic Showcase">
             <div className="space-y-6">
@@ -46,9 +49,9 @@ export default function ProfileIndex({
                         </div>
 
                         <div className="flex flex-wrap gap-2.5">
-                            {user.student_id && (
+                            {portfolio.key && (
                                 <Link
-                                    href={`/u/${user.student_id}`}
+                                    href={`/u/${portfolio.key}`}
                                     className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-4 py-2 text-xs font-semibold text-white hover:bg-white/30 transition-colors"
                                 >
                                     Public Portfolio
@@ -72,6 +75,31 @@ export default function ProfileIndex({
                         />
                     </div>
                 </div>
+
+                {user.role === 'student' && <SpotlightSurface className="space-y-4 p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="font-display text-lg font-semibold">Portfolio visibility</h3>
+                        <span role="status" className="text-sm font-semibold">{portfolio.key ? 'Published' : 'Private'}</span>
+                    </div>
+                    <p className="text-sm text-vl-ink-secondary">Anyone with your link can see your name, level, XP, login streak, badges and the project names and languages you select. Your code stays private.</p>
+                    {portfolio.choices.length > 0 && <fieldset className="max-h-52 overflow-auto">
+                        <legend className="text-sm font-semibold">Select up to 20 projects</legend>
+                        {portfolio.choices.map(item => <label key={item.id} className="flex min-h-11 items-center gap-3 text-sm">
+                            <input type="checkbox" checked={share.data.projects.includes(item.id)}
+                                onChange={e => share.setData('projects', e.target.checked ? [...share.data.projects, item.id] : share.data.projects.filter(id => id !== item.id))} />
+                            {item.name} · {item.language}
+                        </label>)}
+                    </fieldset>}
+                    <label className="flex min-h-11 items-center gap-3 text-sm">
+                        <input type="checkbox" checked={share.data.activity} onChange={e => share.setData('activity', e.target.checked)} />
+                        Share my submission dates and time-of-day summary for the past 60 days
+                    </label>
+                    {Object.values(share.errors).map(error => <p key={error} role="alert">{error}</p>)}
+                    <div className="flex flex-wrap gap-3">
+                        <button className="vl-btn-primary" disabled={share.processing} onClick={() => share.put('/profile/portfolio', { preserveScroll: true })}>{portfolio.key ? 'Update portfolio' : 'Publish portfolio'}</button>
+                        {portfolio.key && <Link method="put" as="button" data={{ published: false }} href="/profile/portfolio" className="vl-btn-secondary" preserveState={false} preserveScroll>Unpublish and revoke link</Link>}
+                    </div>
+                </SpotlightSurface>}
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <SpotlightSurface accent="amber" className="!rounded-2xl p-6 lg:col-span-5">

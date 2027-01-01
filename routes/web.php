@@ -39,9 +39,7 @@ Route::post('/contact', [\App\Http\Controllers\ContactController::class, 'submit
 Route::get('/docs', fn () => Inertia::render('Public/Docs'))->name('docs');
 
 // ── Student Portfolio ─────────────────────────────────────────────────
-Route::middleware('cache.headers:public;max_age=300;etag')->group(function () {
-    Route::get('/u/{student_id}', [\App\Http\Controllers\PublicProfileController::class, 'show'])->name('portfolio.show');
-});
+Route::get('/u/{key}', [\App\Http\Controllers\PublicProfileController::class, 'show'])->whereUuid('key')->name('portfolio.show');
 
 /*
 |--------------------------------------------------------------------------
@@ -172,6 +170,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     // ── Profile ────────────────────────────────────────────────────────
+    Route::put('/profile/portfolio', [\App\Http\Controllers\PublicProfileController::class, 'update']);
     Route::get('/profile/dashboard', [ProfileController::class, 'index'])  ->name('profile.index');
     Route::get('/profile',    [ProfileController::class, 'edit'])  ->name('profile.edit');
     Route::patch('/profile',  [ProfileController::class, 'update'])->name('profile.update');

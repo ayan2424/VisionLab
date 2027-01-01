@@ -6,12 +6,14 @@ import { SpotlightSurface, StatusPill } from '@/components/ui/Primitives';
 interface PortfolioProps {
     user: {
         name: string;
-        student_id: string;
+
         xp: number;
         level: number;
         rank_title: string;
         current_streak?: number;
     };
+    projects: Array<{ name: string; language: string }>;
+    activity: boolean;
     techStack: Array<{ language: string; count: number }>;
     schedulePercentages: Record<string, number>;
     dominantTime: string;
@@ -22,7 +24,7 @@ interface PortfolioProps {
 
 export default function Portfolio({
     user,
-    techStack,
+    projects, activity, techStack,
     schedulePercentages,
     dominantTime,
     totalWorkspaces,
@@ -42,10 +44,10 @@ export default function Portfolio({
                                 {user.name.slice(0, 2).toUpperCase()}
                             </span>
                             <div>
-                                <p className="font-mono text-xs text-sky-100/90">{user.student_id}</p>
+                                <p className="font-mono text-xs text-sky-100/90">Student portfolio</p>
                                 <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">{user.name}</h1>
                                 <p className="mt-1 text-sm text-sky-100">
-                                    Level {user.level} {user.rank_title} · {user.xp.toLocaleString()} Verified XP
+                                    Level {user.level} {user.rank_title} · {user.xp.toLocaleString()} XP
                                 </p>
                             </div>
                         </div>
@@ -53,7 +55,7 @@ export default function Portfolio({
                         <div className="flex flex-wrap gap-3">
                             <span className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 font-mono text-xs font-semibold backdrop-blur-md tabular-nums">
                                 <Terminal className="h-4 w-4" />
-                                {totalWorkspaces} Workspaces
+                                {totalWorkspaces} Projects
                             </span>
                             <span className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 font-mono text-xs font-semibold backdrop-blur-md tabular-nums">
                                 <Flame className="h-4 w-4" />
@@ -67,27 +69,32 @@ export default function Portfolio({
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <SpotlightSurface accent="sky" className="!rounded-2xl p-7 lg:col-span-6">
                         <div className="mb-5 flex items-center justify-between">
-                            <h2 className="font-display text-lg font-semibold text-vl-ink">Verified Tech Stack</h2>
+                            <h2 className="font-display text-lg font-semibold text-vl-ink">Project languages</h2>
                             <Code2 className="h-4 w-4 text-sky-400" />
                         </div>
                         {techStack.length === 0 ? (
-                            <p className="py-6 text-sm text-vl-ink-muted">No workspace language activity recorded yet.</p>
+                            <p className="py-6 text-sm text-vl-ink-muted">No projects shared yet.</p>
                         ) : (
                             <div className="space-y-3">
                                 {techStack.map((item) => (
                                     <div key={item.language} className="flex items-center justify-between rounded-xl bg-vl-bg/80 px-4 py-2.5">
                                         <span className="font-mono text-xs font-semibold text-vl-ink capitalize">{item.language}</span>
-                                        <StatusPill tone="sky">{item.count} workspace(s)</StatusPill>
+                                        <StatusPill tone="sky">{item.count} project(s)</StatusPill>
                                     </div>
                                 ))}
                             </div>
                         )}
                     </SpotlightSurface>
 
-                    <SpotlightSurface accent="teal" className="!rounded-2xl p-7 lg:col-span-6">
+                    <SpotlightSurface className="!rounded-2xl p-7 lg:col-span-6">
+                        <h2 className="mb-4 font-display text-lg font-semibold">Selected projects</h2>
+                        {projects.length === 0 && <p className="text-sm text-vl-ink-muted">No projects shared yet.</p>}
+                        {projects.map((project, index) => <p className="break-words py-2 text-sm" key={index}>{project.name} · {project.language}</p>)}
+                    </SpotlightSurface>
+                    {activity && <SpotlightSurface accent="teal" className="!rounded-2xl p-7 lg:col-span-6">
                         <div className="mb-5 flex items-center justify-between">
                             <div>
-                                <h2 className="font-display text-lg font-semibold text-vl-ink">Coding Rhythm</h2>
+                                <h2 className="font-display text-lg font-semibold text-vl-ink">Submission times</h2>
                                 <p className="text-xs text-vl-ink-muted">Peak window: {dominantTime}</p>
                             </div>
                             <Clock className="h-4 w-4 text-teal-400" />
@@ -102,27 +109,27 @@ export default function Portfolio({
                                     <div className="h-2 w-full overflow-hidden rounded-full bg-vl-bg">
                                         <div
                                             className="h-full rounded-full bg-gradient-to-r from-sky-500 to-teal-400"
-                                            style={{ width: `${Math.max(pct, 4)}%` }}
+                                            style={{ width: `${pct}%` }}
                                         />
                                     </div>
                                 </div>
                             ))}
                         </div>
-                    </SpotlightSurface>
+                    </SpotlightSurface>}
                 </div>
 
                 {/* Activity Heatmap & Badges */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                    <SpotlightSurface className="!rounded-2xl p-7 lg:col-span-7">
-                        <h2 className="font-display text-lg font-semibold text-vl-ink">Recent Lab Activity</h2>
+                    {activity && <SpotlightSurface className="!rounded-2xl p-7 lg:col-span-7">
+                        <h2 className="font-display text-lg font-semibold text-vl-ink">Recent submissions</h2>
                         <div className="mt-5 flex flex-wrap gap-2">
                             {heatEntries.length === 0 ? (
-                                <p className="text-sm text-vl-ink-muted">No recent lab sessions logged in the last 60 days.</p>
+                                <p className="text-sm text-vl-ink-muted">No recent submissions in the last 60 days.</p>
                             ) : (
                                 heatEntries.map(([date, count]) => (
                                     <div
                                         key={date}
-                                        title={`${date}: ${count} events`}
+                                        title={`${date}: ${count} submissions`}
                                         className={`h-8 w-8 rounded-xl flex items-center justify-center font-mono text-[10px] font-semibold tabular-nums ${
                                             count > 6
                                                 ? 'bg-sky-500 text-white'
@@ -136,7 +143,7 @@ export default function Portfolio({
                                 ))
                             )}
                         </div>
-                    </SpotlightSurface>
+                    </SpotlightSurface>}
 
                     <SpotlightSurface accent="amber" className="!rounded-2xl p-7 lg:col-span-5">
                         <div className="mb-4 flex items-center justify-between">

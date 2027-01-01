@@ -26,6 +26,7 @@ class User extends Authenticatable
     ];
 
     protected $hidden = [
+        'portfolio_key', 'portfolio_projects', 'portfolio_activity',
         'password',
         'remember_token',
         'vercel_token',
@@ -35,6 +36,8 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'portfolio_projects' => 'array',
+            'portfolio_activity' => 'boolean',
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
             'last_activity_at'  => 'datetime',

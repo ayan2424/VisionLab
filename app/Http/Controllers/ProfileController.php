@@ -35,7 +35,7 @@ class ProfileController extends Controller
             ->where('status', 'active')
             ->orderBy('xp', 'desc')
             ->take(10)
-            ->get();
+            ->get(['id', 'name', 'xp', 'level', 'rank_title']);
             
         // Fetch recent XP transactions for the user
         $transactions = $user->xpTransactions()->latest()->take(20)->get();
@@ -50,6 +50,12 @@ class ProfileController extends Controller
 
         return Inertia::render('Profile/Index', [
             'user' => $user,
+            'portfolio' => [
+                'key' => $user->portfolio_key,
+                'projects' => collect($user->portfolio_projects)->pluck('id'),
+                'activity' => (bool) $user->portfolio_activity,
+                'choices' => $user->workspaces()->get(['id', 'name', 'language']),
+            ],
             'badges' => $badges,
             'leaderboard' => $leaderboard,
             'transactions' => $transactions,
