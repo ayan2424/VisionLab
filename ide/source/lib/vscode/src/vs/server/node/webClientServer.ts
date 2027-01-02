@@ -55,6 +55,9 @@ export const enum CacheControl {
 export async function serveFile(filePath: string, cacheControl: CacheControl, logService: ILogService, req: http.IncomingMessage, res: http.ServerResponse, responseHeaders: Record<string, string>): Promise<void> {
 	try {
 		const stat = await promises.stat(filePath); // throws an error if file doesn't exist
+		if (!stat.isFile()) {
+			return serveError(req, res, 404, 'File not found.');
+		}
 		if (cacheControl === CacheControl.ETAG) {
 
 			// Check if file modified since
@@ -71,6 +74,12 @@ export async function serveFile(filePath: string, cacheControl: CacheControl, lo
 		}
 
 		responseHeaders['Content-Type'] = textMimeType[extname(filePath)] || getMediaMime(filePath) || 'text/plain';
+
+		if (req.method === 'HEAD') {
+			responseHeaders['Content-Length'] = String(stat.size);
+			res.writeHead(200, responseHeaders);
+			return void res.end();
+		}
 
 		// Create the stream first and wait for it to open before sending
 		// headers so that errors (e.g. ENOENT race) can still produce a
@@ -110,7 +119,7 @@ export async function serveFile(filePath: string, cacheControl: CacheControl, lo
 
 const APP_ROOT = dirname(FileAccess.asFileUri('').fsPath);
 
-const STATIC_PATH = `/static`;
+export const STATIC_PATH = `/static`;
 const MANIFEST_PATH = `/resources/server/manifest.json`;
 const CALLBACK_PATH = `/callback`;
 const WEB_EXTENSION_PATH = `/web-extension-resource`;

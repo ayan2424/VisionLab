@@ -26,6 +26,11 @@ async function main() {
         await page.fill('#password', VISION_TEST_PASSWORD);
         await page.locator('button[type=submit]').click();
         await page.waitForURL('**/dashboard');
+        // The TypeScript browser service issues HEAD before it loads its
+        // declaration library. Use the real build path, including the revision.
+        const assetResponse = page.waitForResponse(response =>
+            /\/ide\/9\d{3}\/stable-[a-f0-9]+\/static\/.*workbench\.js(?:\?|$)/.test(response.url()),
+            { timeout:120000 });
         await page.goto(base + '/workspace/' + VISION_TEST_SLUG);
         await page.locator('#vscode-frame').waitFor({timeout:100000});
         const frame = page.frameLocator('#vscode-frame');
@@ -40,6 +45,25 @@ async function main() {
         // The status entry and portal navigation listener are registered together
         // once the workbench has restored its views.
         await frame.locator('[aria-label="Open the vision.dev environment"]').first().waitFor({timeout:45000});
+        const bundle = await assetResponse;
+        const editorBase = bundle.url().split('/static/')[0];
+        const asset = editorBase + '/static/extensions/typescript-language-features/dist/browser/typescript/lib.es2024.full.d.ts';
+        const metadata = await page.request.head(asset);
+        const contents = await page.request.get(asset);
+        assert.equal(metadata.status(), 200);
+        assert.equal(contents.status(), 200);
+        assert.equal((await metadata.body()).length, 0);
+        assert.equal(Number(metadata.headers()['content-length']), (await contents.body()).length);
+        assert.equal(metadata.headers()['content-type'], contents.headers()['content-type']);
+        assert.equal((await page.request.head(asset + '.missing')).status(), 404);
+        assert.equal((await page.request.head(editorBase + '/version')).status(), 405);
+        const guest = await browser.newContext();
+        try {
+            assert.equal((await guest.request.head(asset)).status(), 403);
+        } finally {
+            await guest.close();
+        }
+        console.log('Passed static metadata checks and guest denial.');
         const file = frame.getByText('main.js', {exact:true}).first();
         await file.dblclick({timeout:45000});
         await frame.locator('.monaco-editor .view-lines').first().waitFor();
