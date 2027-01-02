@@ -1,6 +1,7 @@
 // Private, single-owner preview. Only the isolated editor runs in Docker.
 // Run from the Laravel root with a compiled frontend and migrated .env database.
 import http from 'node:http';
+import { checkEditorAccess } from './editor-access.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,6 +10,7 @@ import { parseEnv } from 'node:util';
 const root = process.cwd();
 const php = process.argv[2] || 'php';
 const internal = 18532;
+const policyPort = 18533;
 const port = 3000;
 const env = parseEnv(readFileSync('.env', 'utf8'));
 const host = process.env.CODEX_PREVIEW_HOST || new URL(env.APP_URL).host;
@@ -35,7 +37,11 @@ if (redis) {
         '--save', '', '--appendonly', 'no', '--maxmemory', '128mb'], resolve('storage'), redis);
 }
 if (reverb) start(['artisan', 'reverb:start', '--host=127.0.0.1', '--port=' + env.REVERB_PORT]);
-start(['-S', '127.0.0.1:' + internal, resolve('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')], resolve('public'));
+// Container starts can block the single-threaded development server for
+// longer than a socket renewal. Keep authorization independently responsive.
+for (const listener of [internal, policyPort]) {
+    start(['-S', '127.0.0.1:' + listener, resolve('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')], resolve('public'));
+}
 start(['artisan','queue:work','--sleep=2','--tries=3','--timeout=120']);
 start(['artisan','schedule:work']);
 
@@ -51,15 +57,10 @@ function forwarded(req) {
 
 // Verify the session and workspace policy with Laravel on every request. Only
 // send the portal cookie to Laravel, never to a student-controlled editor.
-function allowed(req, target) {
-    return new Promise(resolve => {
-        if (!req.headers.cookie) return resolve(false);
-        const check = http.get({
-            host: '127.0.0.1', port: internal, path: '/editor-access/' + target,
-            headers: {...forwarded(req), cookie: req.headers.cookie, accept: 'application/json'},
-        }, response => {response.resume(); resolve(response.statusCode === 200);});
-        check.setTimeout(15000, () => check.destroy());
-        check.on('error', () => resolve(false));
+function access(req, target) {
+    if (!sameOrigin(req)) return 403;
+    return checkEditorAccess({
+        port: policyPort, target, headers: {...forwarded(req), cookie: req.headers.cookie},
     });
 }
 function upstream(req, match, realtime = false) {
@@ -89,8 +90,11 @@ function sameOrigin(req) {
 const editor = /^\/ide\/(9[0-9]{3})\//;
 const server = http.createServer(async (req, res) => {
     const match = req.url.match(editor);
-    if (match && (!sameOrigin(req) || !await allowed(req, match[1]))) {
-        res.writeHead(403, {'Cache-Control':'no-store'}).end('Sign in to open this workspace.');
+    const status = match ? await access(req, match[1]) : 200;
+    if (status !== 200) {
+        res.writeHead(status, {'Cache-Control':'no-store'}).end(status === 503
+            ? 'Workspace access could not be checked. Retry shortly.'
+            : 'Sign in with an account that has access to this workspace.');
         return;
     }
     const upstreamRequest = http.request(upstream(req, match), response => {
@@ -112,8 +116,11 @@ server.on('upgrade', async (req, socket, head) => {
     // Reverb authorizes private subscriptions through Laravel's broadcasting endpoint.
     // Only forward its client handshake, never the server-side event API.
     const realtime = reverb && env.REVERB_APP_KEY && req.url.split('?')[0] === '/app/' + env.REVERB_APP_KEY;
-    if (!req.headers.origin || !sameOrigin(req) || (!realtime && (!match || !await allowed(req, match[1])))) {
-        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    const status = !req.headers.origin || !sameOrigin(req) ? 403
+        : realtime ? 200 : match ? await access(req, match[1]) : 403;
+    if (status !== 200) {
+        const reason = status === 503 ? '503 Service Unavailable' : '403 Forbidden';
+        socket.end('HTTP/1.1 ' + reason + '\r\nConnection: close\r\n\r\n');
         return;
     }
     const proxy = http.request(upstream(req, match, realtime));
@@ -124,7 +131,7 @@ server.on('upgrade', async (req, socket, head) => {
         if (incoming.length) socket.write(incoming);
         socket.pipe(peer).pipe(socket);
         const timer = match && setInterval(async () => {
-            if (!await allowed(req, match[1])) socket.destroy();
+            if (await access(req, match[1]) !== 200) socket.destroy();
         }, 20000);
         socket.on('close', () => {clearInterval(timer); peer.destroy();});
         peer.on('close', () => socket.destroy());
