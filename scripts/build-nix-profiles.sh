@@ -37,11 +37,12 @@ cp -a /bootstrap/store /nix/
 export PATH=$(echo /nix/store/*-nix-2.28.5)/bin:$PATH
 nix-store --load-db < /bootstrap/.reginfo
 mkdir -p /nix/vision
-for profile in node python php go; do
+for profile in runtime node python php go; do
     nix-build /catalog/default.nix -A "$profile" --out-link "/nix/vision/$profile"
 done
 NIX
 docker run --rm --network none --read-only --user 1000:1000 -v "$volume:/nix:ro" alpine sh -ec '
+    for library in libgssapi_krb5.so.2 libkrb5.so.3 libcom_err.so.2; do test -f "/nix/vision/runtime/lib/$library"; done
     /nix/vision/python/bin/python3 -V
     /nix/vision/python/bin/sqlite3 --version
     /nix/vision/node/bin/node --version

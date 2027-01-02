@@ -83,6 +83,7 @@ final class NixEnvironment
             '--mount', 'type=bind,src='.$login.',dst=/etc/profile.d/vision-dev.sh,readonly',
             // Go executes temporary binaries. Keep /tmp non-executable.
             ...($profile === 'go' ? ['-e', 'GOTMPDIR='.$project] : []), '-e', 'VISION_PROFILE='.$profile,
+            '-e', 'LD_LIBRARY_PATH=/nix/vision/runtime/lib',
             '-e', 'PATH=/nix/vision/'.$profile.'/bin:/usr/local/bin:/usr/bin:/bin',
             '-e', 'GOTOOLCHAIN=local', '-e', 'CGO_ENABLED=0'];
     }
