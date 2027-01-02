@@ -353,16 +353,32 @@ for (const tab of Object.keys(tabs) as Tab[]) {
 class VisionStatus extends Disposable {
 	constructor(@IStatusbarService status: IStatusbarService, @ICommandService commands: ICommandService) {
 		super();
+		const announce = (ready: boolean) => {
+			if (window.parent !== window) {
+				window.parent.postMessage({ visionStudioReady: ready }, location.origin);
+			}
+		};
 		// The portal may open a known view. It never supplies a command, file or shell input.
 		const receive = (event: MessageEvent) => {
 			if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) { return; }
+			if (event.data?.visionStudioProbe === true) {
+				announce(true);
+				return;
+			}
 			const tab = event.data?.visionView;
 			if (typeof tab === 'string' && Object.hasOwn(tabs, tab)) {
 				void commands.executeCommand('vision.' + tab);
 			}
 		};
 		window.addEventListener('message', receive);
-		this._register(toDisposable(() => window.removeEventListener('message', receive)));
+		const leaving = () => announce(false);
+		window.addEventListener('pagehide', leaving);
+		this._register(toDisposable(() => {
+			window.removeEventListener('message', receive);
+			window.removeEventListener('pagehide', leaving);
+			leaving();
+		}));
+		announce(true);
 		this._register(status.addEntry({
 			name: 'vision.dev', text: '$(layers) vision.dev', ariaLabel: 'Open the vision.dev environment',
 			tooltip: 'Nix environment and workspace tools', command: 'vision.environment'

@@ -28,11 +28,16 @@ async function main() {
         await page.waitForURL('**/dashboard');
         // The TypeScript browser service issues HEAD before it loads its
         // declaration library. Use the real build path, including the revision.
-        const assetResponse = page.waitForResponse(response =>
-            /\/ide\/9\d{3}\/stable-[a-f0-9]+\/static\/.*workbench\.js(?:\?|$)/.test(response.url()),
-            { timeout:120000 });
-        await page.goto(base + '/workspace/' + VISION_TEST_SLUG);
-        await page.locator('#vscode-frame').waitFor({timeout:100000});
+        const workbench = /\/ide\/9\d{3}\/stable-[a-f0-9]+\/static\/.*workbench\.js(?:\?|$)/;
+        let resume;
+        const gate = new Promise(resolve => { resume = resolve; });
+        await page.route(workbench, async route => {
+            await gate;
+            await route.continue();
+        });
+        const loading = page.waitForRequest(workbench, { timeout:120000 });
+        await page.goto(base + '/workspace/' + VISION_TEST_SLUG, {waitUntil:'domcontentloaded'});
+        const request = await loading;
         const frame = page.frameLocator('#vscode-frame');
         const panel = frame.locator('.vision-studio').first();
         const nav = page.getByRole('navigation', {name:'Studio tools'});
@@ -42,10 +47,25 @@ async function main() {
             await panel.locator(selector).first().waitFor();
             console.log(name, 'opened');
         }
-        // The status entry and portal navigation listener are registered together
-        // once the workbench has restored its views.
-        await frame.locator('[aria-label="Open the vision.dev environment"]').first().waitFor({timeout:45000});
-        const bundle = await assetResponse;
+        // Hold the real bundle until the portal has rendered. An unrelated
+        // same-origin window must not be able to enable the controls.
+        const chat = nav.getByRole('button', {name:'Chat', exact:true});
+        try {
+            await chat.waitFor();
+            assert.equal(await chat.isDisabled(), true, 'Only the restored editor may enable Chat');
+            await page.evaluate(() => new Promise(resolve => {
+                window.addEventListener('message', () => requestAnimationFrame(() => resolve()), {once:true});
+                window.postMessage({visionStudioReady:true}, location.origin);
+            }));
+            assert.equal(await chat.isDisabled(), true, 'Only the restored editor may enable Chat');
+        } finally {
+            resume();
+        }
+        const bundle = await request.response();
+        assert.equal(bundle?.status(), 200);
+        await open('Chat', 'textarea');
+        assert.equal(await nav.getAttribute('aria-busy'), 'false');
+        console.log('Passed toolbar startup, sender validation and first click.');
         const editorBase = bundle.url().split('/static/')[0];
         const asset = editorBase + '/static/extensions/typescript-language-features/dist/browser/typescript/lib.es2024.full.d.ts';
         const metadata = await page.request.head(asset);
@@ -90,6 +110,25 @@ async function main() {
         assert.equal(await panel.locator('select').inputValue(), 'Plan');
         await panel.getByRole('button', {name:'Clear draft'}).click();
         assert.equal(await draft.inputValue(), '');
+        // Reload only the iframe so the React navigation survives. It must
+        // withdraw readiness until the new editor has restored its views.
+        let restart;
+        const pause = new Promise(resolve => { restart = resolve; });
+        await page.route(workbench, async route => {
+            await pause;
+            await route.continue();
+        }, {times:1});
+        try {
+            await Promise.all([
+                page.waitForRequest(workbench, {timeout:60000}),
+                page.locator('#vscode-frame').evaluate(editor => editor.contentWindow.location.reload()),
+            ]);
+            await nav.locator('button[aria-label="Chat"]:disabled').waitFor();
+        } finally {
+            restart();
+        }
+        await open('Cloud', '.file');
+        console.log('Passed editor reload and reconnection.');
         assert.equal(aiRequests, 0);
         console.log('Passed workspace navigation, Nix task, cloud listing, draft preservation, attachment and clear.');
     } finally {

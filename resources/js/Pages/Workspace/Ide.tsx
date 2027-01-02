@@ -1,5 +1,5 @@
 import { csrfHeaders } from '@/lib/csrf';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { motion } from 'motion/react';
 import {
@@ -52,6 +52,31 @@ export default function WorkspaceIde({
     const [cpu, setCpu] = useState<string>('—');
     const [memory, setMemory] = useState<string>('—');
     const [pendingPatches, setPendingPatches] = useState<number>(0);
+
+    const editor = useRef<HTMLIFrameElement>(null);
+    const [studioReady, setStudioReady] = useState(false);
+
+    // The editor may finish restoring before or after the frame's load event.
+    // Probe on both initial attachment and reload, and accept only this frame.
+    const probeStudio = () => {
+        if (!nativeStudio) return;
+        setStudioReady(false);
+        editor.current?.contentWindow?.postMessage({ visionStudioProbe: true }, window.location.origin);
+    };
+
+    useEffect(() => {
+        if (!nativeStudio || !ideUrl) return;
+        const receive = (event: MessageEvent) => {
+            if (event.origin !== window.location.origin || !editor.current ||
+                event.source !== editor.current.contentWindow) return;
+            if (typeof event.data?.visionStudioReady === 'boolean') {
+                setStudioReady(event.data.visionStudioReady);
+            }
+        };
+        window.addEventListener('message', receive);
+        probeStudio();
+        return () => window.removeEventListener('message', receive);
+    }, [nativeStudio, ideUrl]);
 
     // Boot container if not already running
     useEffect(() => {
@@ -160,8 +185,8 @@ export default function WorkspaceIde({
         { key: 'video', label: 'Video', icon: Video, hidden: isAssignmentLocked || !videoEnabled },
     ];
     const openStudio = (visionView: string) => {
-        const editor = document.getElementById('vscode-frame') as HTMLIFrameElement | null;
-        editor?.contentWindow?.postMessage({ visionView }, window.location.origin);
+        if (!studioReady) return;
+        editor.current?.contentWindow?.postMessage({ visionView }, window.location.origin);
     };
 
     const steps = [
@@ -202,10 +227,10 @@ export default function WorkspaceIde({
 
                 <div className="flex items-center gap-2.5">
                     {nativeStudio ? (
-                        <nav aria-label="Studio tools" className="flex items-center gap-0.5">
+                        <nav aria-label="Studio tools" aria-busy={!studioReady} className="flex items-center gap-0.5">
                             {studioViews.filter(view => !view.hidden).map(({ key, label, icon: Icon }) => (
-                                <button key={key} type="button" title={label} aria-label={label}
-                                    disabled={!ideUrl} onClick={() => openStudio(key)}
+                                <button key={key} type="button" title={studioReady ? label : 'Waiting for the editor to start'} aria-label={label}
+                                    disabled={!ideUrl || !studioReady} onClick={() => openStudio(key)}
                                     className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-vl-ink-secondary transition-colors hover:bg-orange-500/10 hover:text-orange-500 disabled:opacity-40">
                                     <Icon className="h-3.5 w-3.5" />
                                     <span className="hidden md:inline">{label}</span>
@@ -252,6 +277,8 @@ export default function WorkspaceIde({
                 {ideUrl ? (
                     <iframe
                         id="vscode-frame"
+                        ref={editor}
+                        onLoad={probeStudio}
                         src={ideUrl}
                         title={`vision.dev — ${workspaceName}`}
                         className="h-[calc(100vh-40px)] w-full border-0"
