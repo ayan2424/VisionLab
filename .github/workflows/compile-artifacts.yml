@@ -1,74 +1,52 @@
-name: Compile VisionLab IDE & Agent
+name: Build vision.dev IDE
 
+# Produce an artifact for an explicit release request. No publishing or deployment.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'visionlab-ide/**'
-      - 'storage/extensions/continue-source/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build-agent:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install System Dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3 build-essential jq libsecret-1-dev unzip
-
-      - name: Install & Package Agent
-        run: |
-          cd storage/extensions/continue-source/extensions/vscode
-          npm install
-          npm run package
-          # Find the generated vsix file
-          VSIX_FILE=$(ls *.vsix | head -n 1)
-          cp $VSIX_FILE ../../../../visionlab-agent-latest.vsix
-
-      - name: Upload Agent Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: visionlab-agent
-          path: visionlab-agent-latest.vsix
-          retention-days: 7
-
   build-ide:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install System Dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3 build-essential jq pkg-config libx11-dev libxkbfile-dev libsecret-1-dev fakeroot rpm
-
-      - name: Build IDE (Code-Server)
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Install the pinned package manager
+        run: npm install --global pnpm@12.26.0
+      - name: Check the gateway
+        run: node --test tests/Node/editor-access.test.mjs
+      - name: Compile and verify the IDE
         run: |
-          cd visionlab-ide
-          yarn install --frozen-lockfile
-          yarn build
-          yarn build:vscode
-          yarn release
-
-      - name: Rename Release Tarball
+          set -euo pipefail
+          scripts/build-code-server.sh "$RUNNER_TEMP/vision-dev" | tee "$RUNNER_TEMP/build.log"
+      - name: Build the managed store and test native modules
         run: |
-          cd visionlab-ide/release
-          TARBALL=$(ls *.tar.gz | head -n 1)
-          mv $TARBALL visionlab-ide-latest-linux-amd64.tar.gz
-
-      - name: Upload IDE Artifact
+          set -euo pipefail
+          docker pull node:24.22.3-trixie-slim
+          scripts/build-nix-profiles.sh vision_ci
+          scripts/check-vision-runtime.sh "$RUNNER_TEMP/vision-dev" vision_ci
+      - name: Package the checked release
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          tar -czf vision-dev-linux-x64.tar.gz vision-dev
+          gzip -t vision-dev-linux-x64.tar.gz
+          sha256sum vision-dev-linux-x64.tar.gz > SHA256SUMS
+      - name: Upload release and verification records
         uses: actions/upload-artifact@v4
         with:
-          name: visionlab-ide
-          path: visionlab-ide/release/visionlab-ide-latest-linux-amd64.tar.gz
+          name: vision-dev-linux-x64
+          if-no-files-found: error
           retention-days: 7
+          path: |
+            ${{ runner.temp }}/vision-dev-linux-x64.tar.gz
+            ${{ runner.temp }}/SHA256SUMS
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/vision-dev/vision-build.json
