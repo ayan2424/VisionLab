@@ -23,8 +23,10 @@ foreach (NixEnvironment::templates() as $recipe) {
         $env = NixEnvironment::provision($workspace, $docker, $volume, $language);
         $run = fn (string $cmd) => (new Process([
             $docker, 'run', '--rm', '--network', 'none', '--read-only', '--user', '1000:1000',
-            '--tmpfs', '/tmp:rw,exec,size=256m', '-e', 'HOME=/tmp', '-v', $volume.':/project',
-            '-w', '/project', ...NixEnvironment::mount($env['profile']), 'alpine', 'sh', '-ec', $cmd,
+            '--tmpfs', '/tmp:rw,noexec,size=128m', '--tmpfs', '/home/coder:uid=1000,gid=1000,size=192m',
+            '-e', 'HOME=/home/coder', '-v', $volume.':/project',
+            '-w', '/project', ...NixEnvironment::mount($env['profile']), config('visionlab.container_image'), '/bin/bash', '-lec',
+            'test "$(command -v '.strtok($recipe['start_command'], ' ').')" = "/nix/vision/$VISION_PROFILE/bin/'.strtok($recipe['start_command'], ' ').'" && '.$cmd,
         ]))->setTimeout(120)->mustRun()->getOutput();
         $task = json_decode($run('cat .vscode/tasks.json'), true, flags: JSON_THROW_ON_ERROR)['tasks'][0];
         if ($task['label'] !== $env['task'] || $task['command'] !== $recipe['start_command']

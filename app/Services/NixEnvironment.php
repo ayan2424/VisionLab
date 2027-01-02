@@ -66,7 +66,7 @@ final class NixEnvironment
         };
     }
 
-    public static function mount(string $profile): array
+    public static function mount(string $profile, string $project = '/project'): array
     {
         $volume = config('visionlab.nix_volume');
         if (!is_string($volume) || !preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/D', $volume)
@@ -74,7 +74,15 @@ final class NixEnvironment
             throw new \RuntimeException('Invalid Nix store or profile.');
         }
 
-        return ['-v', $volume.':/nix:ro', '-e', 'VISION_PROFILE='.$profile,
+        $login = base_path('ide/nix/profile.sh');
+        if (!is_readable($login)) {
+            throw new \RuntimeException('Missing IDE shell profile.');
+        }
+
+        return ['-v', $volume.':/nix:ro',
+            '--mount', 'type=bind,src='.$login.',dst=/etc/profile.d/vision-dev.sh,readonly',
+            // Go executes temporary binaries. Keep /tmp non-executable.
+            ...($profile === 'go' ? ['-e', 'GOTMPDIR='.$project] : []), '-e', 'VISION_PROFILE='.$profile,
             '-e', 'PATH=/nix/vision/'.$profile.'/bin:/usr/local/bin:/usr/bin:/bin',
             '-e', 'GOTOOLCHAIN=local', '-e', 'CGO_ENABLED=0'];
     }

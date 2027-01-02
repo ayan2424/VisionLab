@@ -1286,7 +1286,7 @@ SH;
             '--memory', ($quota['memory_mb'] ?? 1024).'m', '--cpu-shares', (string) ($quota['cpu_shares'] ?? 1024),
             '-e', 'HOME=/home/coder', '-v', $volume.':'.$folder,
             ...($runtime ? ['-v', $runtime.':/opt/code-server:ro'] : []),
-            ...($environment ? NixEnvironment::mount($environment['profile']) : []),
+            ...($environment ? NixEnvironment::mount($environment['profile'], $folder) : []),
             '-p', '127.0.0.1:'.$port.':8080',
             '-e', 'VISION_MEETING_HOST=' . (\App\Http\Controllers\WorkspaceCallController::configured()
                 ? config('visionlab.jitsi.domain') : ''),
