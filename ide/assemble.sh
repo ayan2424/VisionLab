@@ -50,4 +50,5 @@ jq --arg revision "$revision" --arg date "$(cat out-vision/date)" --arg version 
 tar -C out-vision --exclude='*.map' --exclude='./vs/platform/agentHost' -cf - . | tar -C "$v/out" -xf -
 chmod -R a+rX "$target"
 "$target/lib/node" "$tooling/verify-release.mjs" "$target" "$work"
+chmod 644 "$target/vision-build.json"
 mv -T "$target" "$release"

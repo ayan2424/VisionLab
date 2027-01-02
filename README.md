@@ -33,15 +33,17 @@ Build the native **vision.dev** release with [the pinned source instructions](do
 VISIONLAB_IDE_ENGINE=vision-dev
 VISIONLAB_IDE_GATEWAY=true
 VISIONLAB_DOCKER_BIN=/usr/local/bin/docker
-VISIONLAB_CONTAINER_IMAGE=node:22-bookworm-slim
+VISIONLAB_CONTAINER_IMAGE=node:24.22.3-trixie-slim
 VISIONLAB_CODE_SERVER_PATH=/opt/vision-dev
+# Set after building the managed Nix store
+# VISIONLAB_NIX_VOLUME=vision_ide_runtime_2511
 ```
 
-Use a dedicated Docker daemon for IDE workloads. Create the visionlab-workspace-net bridge with inter-container communication disabled on a fresh setup. Preload node:22-bookworm-slim and alpine for the editor and its temporary volume initializer. Keep ports 9000–9999 restricted to loopback. The gateway checks the Laravel workspace policy before forwarding editor requests and rechecks open editor sockets every 20 seconds. Only run your own trusted code here. Verify network isolation and cgroup enforcement before considering any shared deployment.
+Use a dedicated Docker daemon for IDE workloads. Create the visionlab-workspace-net bridge with inter-container communication disabled on a fresh setup. Preload node:24.22.3-trixie-slim and alpine for the editor and its temporary volume initializer. Keep ports 9000–9999 restricted to loopback. The gateway checks the Laravel workspace policy before forwarding editor requests and rechecks open editor sockets every 20 seconds. Only run your own trusted code here. Verify network isolation and cgroup enforcement before considering any shared deployment.
 
 ```sh
 docker network create --driver bridge --opt com.docker.network.bridge.enable_icc=false visionlab-workspace-net
-docker pull node:22-bookworm-slim
+docker pull node:24.22.3-trixie-slim
 docker pull alpine
 node scripts/serve-preview.mjs "$(command -v php)"
 ```

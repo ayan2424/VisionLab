@@ -67,6 +67,14 @@ function button(parent: HTMLElement, label: string, action: () => Promise<void> 
 
 class VisionPane extends ViewPane {
 	private readonly history: Message[] = [];
+	// Drafts live only in this workspace pane, never in browser storage.
+	private chatDraft = '';
+	private aiDraft = '';
+	private aiMode = 0;
+	private sendingChat = false;
+	private sendingAI = false;
+	private chatFailure = '';
+	private aiFailure = '';
 	private content!: HTMLElement;
 	private nav!: HTMLElement;
 	private tab: Tab = 'environment';
@@ -208,12 +216,26 @@ class VisionPane extends ViewPane {
 		const input = element(page, 'textarea');
 		input.placeholder = 'Message this workspace';
 		input.maxLength = 1500;
-		button(page, 'Send message', async () => {
-			if (!input.value.trim()) { return; }
-			await request(base + '/chat', { message: input.value });
-			input.value = '';
-			await refresh();
+		input.value = this.chatDraft;
+		input.setAttribute('aria-label', input.placeholder);
+		input.oninput = () => { this.chatDraft = input.value; };
+		if (this.chatFailure) { element(page, 'p', this.chatFailure, 'failure'); }
+		const send = button(page, this.sendingChat ? 'Sending…' : 'Send message', async () => {
+			const message = this.chatDraft;
+			if (!message.trim() || this.sendingChat) { return; }
+			this.sendingChat = true;
+			this.chatFailure = '';
+			try {
+				await request(base + '/chat', { message });
+				if (this.chatDraft === message) { this.chatDraft = ''; }
+			} catch (error) {
+				this.chatFailure = String(error);
+			} finally {
+				this.sendingChat = false;
+				if (this.tab === 'chat') { await this.showTab('chat'); }
+			}
 		}, 'primary');
+		send.disabled = this.sendingChat;
 		this.interval = setInterval(() => {
 			if (this.isBodyVisible() && !document.hidden) {
 				void refresh().catch(error => { clearInterval(this.interval); element(page, 'p', String(error), 'failure'); });
@@ -233,29 +255,56 @@ class VisionPane extends ViewPane {
 		const mode = element(page, 'select');
 		mode.setAttribute('aria-label', 'AI mode');
 		for (const label of ['Ask', 'Plan', 'Agent']) { element(mode, 'option', label); }
+		mode.selectedIndex = this.aiMode;
+		mode.onchange = () => { this.aiMode = mode.selectedIndex; };
 		const input = element(page, 'textarea');
 		input.placeholder = 'Ask Vision AI';
+		input.setAttribute('aria-label', input.placeholder);
+		input.value = this.aiDraft;
+		input.oninput = () => { this.aiDraft = input.value; };
 		input.maxLength = 16000;
-		button(page, 'Attach selection', () => {
+		const attach = (wholeFile: boolean) => {
 			const editor = this.instantiationService.invokeFunction(a => a.get(ICodeEditorService).getActiveCodeEditor());
+			const model = editor?.getModel();
 			const selection = editor?.getSelection();
-			const text = selection && editor?.getModel()?.getValueInRange(selection);
-			if (!text) { throw new Error('Select text in the editor first.'); }
-			if (input.value.length + text.length > 15996) { throw new Error('Choose a shorter selection.'); }
-			input.value += '\n\n' + text;
-		});
-		const send = button(page, 'Send to Vision AI', async () => {
-			if (!input.value.trim()) { return; }
-			const user: Message = { role: 'user', content: input.value };
-			const reply = await request<{ choices: { message: Message }[] }>('/editor-ai/chat',
-				{ messages: [...this.history.slice(-12), user], stream: false },
-				{ 'X-Workspace-Id': String(lab.workspace), 'X-Ai-Mode': ['CHAT', 'PLAN', 'AGENT'][mode.selectedIndex] });
-			const answer = reply.choices?.[0]?.message?.content;
-			if (!answer) { throw new Error('The provider returned an empty response.'); }
-			this.history.push(user, { role: 'assistant', content: answer });
-			if (page.parentElement === this.content) { await this.showTab('agent'); }
+			if (!model) { throw new Error('Open a text file first.'); }
+			const range = wholeFile ? model.getFullModelRange() : selection;
+			if (!range || range.isEmpty()) { throw new Error('Select text in the editor first.'); }
+			const name = model.uri.path.split('/').pop() || 'Untitled';
+			const label = wholeFile ? name : name + ' (lines ' + range.startLineNumber + '–' + range.endLineNumber + ')';
+			const prefix = (input.value ? '\n\n' : '') + label + '\n';
+			if (input.value.length + prefix.length + model.getValueLengthInRange(range) > input.maxLength) {
+				throw new Error('Use a shorter selection to fit the prompt.');
+			}
+			// Only copy explicitly requested text into the editable prompt.
+			this.aiDraft = input.value += prefix + model.getValueInRange(range);
+			input.focus();
+		};
+		button(page, 'Attach selection', () => attach(false));
+		button(page, 'Attach file', () => attach(true));
+		button(page, 'Clear draft', () => { this.aiDraft = input.value = ''; input.focus(); });
+		if (this.aiFailure) { element(page, 'p', this.aiFailure, 'failure'); }
+		const send = button(page, this.sendingAI ? 'Waiting for Vision AI…' : 'Send to Vision AI', async () => {
+			if (!lab.ai || !this.aiDraft.trim() || this.sendingAI) { return; }
+			const user: Message = { role: 'user', content: this.aiDraft };
+			this.sendingAI = true;
+			this.aiFailure = '';
+			try {
+				const reply = await request<{ choices: { message: Message }[] }>('/editor-ai/chat',
+					{ messages: [...this.history.slice(-12), user], stream: false },
+					{ 'X-Workspace-Id': String(lab.workspace), 'X-Ai-Mode': ['CHAT', 'PLAN', 'AGENT'][this.aiMode] });
+				const answer = reply.choices?.[0]?.message?.content;
+				if (!answer) { throw new Error('The provider returned an empty response.'); }
+				this.history.push(user, { role: 'assistant', content: answer });
+				if (this.aiDraft === user.content) { this.aiDraft = ''; }
+			} catch (error) {
+				this.aiFailure = String(error);
+			} finally {
+				this.sendingAI = false;
+				if (this.tab === 'agent') { await this.showTab('agent'); }
+			}
 		}, 'primary');
-		send.disabled = !lab.ai;
+		send.disabled = !lab.ai || this.sendingAI;
 		element(page, 'h4', 'Pending reviews');
 		button(page, 'Refresh reviews', () => this.showTab('agent'));
 		const reviews = await request<Review[]>('/editor-ai/pending?workspace_id=' + lab.workspace);
