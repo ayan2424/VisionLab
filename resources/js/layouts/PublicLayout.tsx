@@ -3,15 +3,14 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { SmoothScroll } from '@/components/SmoothScroll';
 import { BrandLogo, FlashToast, MagneticButton, ThemeToggle } from '@/components/ui/Primitives';
 import type { SharedProps } from '@/types';
 
 const NAV_LINKS = [
-    { label: 'Architecture', href: '/features' },
+    { label: 'Platform', href: '/features' },
     { label: 'Documentation', href: '/docs' },
-    { label: 'Institution', href: '/about' },
-    { label: 'Campus Pilot', href: '/contact' },
+    { label: 'About', href: '/about' },
+    { label: 'Contact', href: '/contact' },
 ];
 
 export function PublicLayout({
@@ -38,11 +37,11 @@ export function PublicLayout({
     }, [url]);
 
     return (
-        <SmoothScroll>
+        <>
             <Head title={title} />
             <FlashToast flash={props.flash} />
 
-            <div className="relative min-h-screen flex flex-col bg-vl-bg text-vl-ink">
+            <div className="lab-public relative min-h-screen flex flex-col bg-vl-bg text-vl-ink">
                 {/* Floating Full-Pill Architectural Navigation Island */}
                 <header
                     className={cn(
@@ -55,15 +54,15 @@ export function PublicLayout({
                             className={cn(
                                 'flex h-[62px] items-center justify-between rounded-full px-3 sm:px-4 transition-all duration-300 ease-vl-out',
                                 scrolled
-                                    ? 'bg-vl-surface/88 dark:bg-[#080E1A]/86 backdrop-blur-2xl shadow-[0_20px_50px_-16px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-vl-border/12'
-                                    : 'bg-vl-surface/45 dark:bg-[#080E1A]/42 backdrop-blur-xl ring-1 ring-vl-border/10'
+                                    ? 'bg-vl-surface/88 dark:bg-[#111111]/90 backdrop-blur-2xl shadow-[0_20px_50px_-16px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-vl-border/12'
+                                    : 'bg-vl-surface/45 dark:bg-[#111111]/75 backdrop-blur-xl ring-1 ring-vl-border/10'
                             )}
                         >
                             <Link href="/" prefetch="hover" className="pl-1 focus-visible:outline-none">
                                 <BrandLogo />
                             </Link>
 
-                            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1 rounded-full bg-vl-bg/45 p-1">
+                            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1 rounded-full bg-vl-bg/45 p-1">
                                 {NAV_LINKS.map((item) => {
                                     const active = url === item.href || url.startsWith(item.href + '/');
                                     return (
@@ -96,7 +95,7 @@ export function PublicLayout({
 
                                 {user ? (
                                     <MagneticButton href="/dashboard" size="sm" variant="primary" className="hidden sm:inline-flex">
-                                        Open Portal
+                                        Dashboard
                                         <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                                     </MagneticButton>
                                 ) : (
@@ -109,7 +108,7 @@ export function PublicLayout({
                                             Sign in
                                         </Link>
                                         <MagneticButton href="/contact" size="sm" variant="primary" className="hidden sm:inline-flex">
-                                            Request Pilot
+                                            Request a pilot
                                             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                                         </MagneticButton>
                                     </>
@@ -118,8 +117,8 @@ export function PublicLayout({
                                 <button
                                     type="button"
                                     onClick={() => setMobileOpen((v) => !v)}
-                                    aria-label="Toggle navigation menu"
-                                    className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-vl-surface/85 text-vl-ink md:hidden"
+                                    aria-label="Toggle navigation menu" aria-expanded={mobileOpen}
+                                    className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-vl-surface/85 text-vl-ink lg:hidden"
                                 >
                                     {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
                                 </button>
@@ -133,7 +132,7 @@ export function PublicLayout({
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={{ opacity: 0, y: -8, scale: 0.98 }}
                                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                                    className="mt-3 overflow-hidden rounded-2xl bg-vl-surface/95 p-5 shadow-2xl backdrop-blur-2xl ring-1 ring-vl-border/15 md:hidden"
+                                    className="mt-3 overflow-hidden rounded-2xl bg-vl-surface/95 p-5 shadow-2xl backdrop-blur-2xl ring-1 ring-vl-border/15 lg:hidden"
                                 >
                                     <div className="flex flex-col gap-1">
                                         {NAV_LINKS.map((item) => (
@@ -149,16 +148,16 @@ export function PublicLayout({
                                     <div className="mt-4 flex flex-col gap-2.5 border-t border-vl-border/15 pt-4">
                                         <Link
                                             href={user ? '/dashboard' : '/login'}
-                                            className="flex items-center justify-center rounded-full bg-gradient-to-b from-sky-500 to-blue-600 px-5 py-3 text-sm font-semibold text-white"
+                                            className="flex items-center justify-center rounded-full bg-orange-600 px-5 py-3 text-sm font-semibold text-white"
                                         >
-                                            {user ? 'Open Portal' : 'Sign in to Portal'}
+                                            {user ? 'Dashboard' : 'Sign in'}
                                         </Link>
                                         {!user && (
                                             <Link
                                                 href="/contact"
                                                 className="flex items-center justify-center rounded-full bg-vl-surface-raised px-5 py-3 text-sm font-medium text-vl-ink"
                                             >
-                                                Request Campus Pilot
+                                                Request a pilot
                                             </Link>
                                         )}
                                     </div>
@@ -172,51 +171,14 @@ export function PublicLayout({
                     {children}
                 </main>
 
-                {/* Architectural Footer */}
-                <footer className="relative border-t border-vl-border/10 bg-vl-bg">
-                    <div className="mx-auto max-w-[1380px] px-4 py-16 sm:px-6 lg:px-10">
-                        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-                            <div className="space-y-4 lg:col-span-5">
-                                <BrandLogo />
-                                <p className="max-w-sm text-sm leading-relaxed text-vl-ink-secondary">
-                                    Sovereign cloud coding laboratories engineered for universities: deterministic Nix containers, human-in-the-loop AI patch review, and campus-wide LMS &amp; ERP governance.
-                                </p>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
-                                <div className="space-y-3">
-                                    <p className="text-xs font-semibold text-vl-ink">Platform</p>
-                                    <ul className="space-y-2.5 text-sm text-vl-ink-secondary">
-                                        <li><Link href="/features" prefetch="hover" className="hover:text-vl-ink transition-colors">Architecture</Link></li>
-                                        <li><Link href="/docs" prefetch="hover" className="hover:text-vl-ink transition-colors">Documentation</Link></li>
-                                        <li><Link href="/about" prefetch="hover" className="hover:text-vl-ink transition-colors">Institution</Link></li>
-                                    </ul>
-                                </div>
-                                <div className="space-y-3">
-                                    <p className="text-xs font-semibold text-vl-ink">Access</p>
-                                    <ul className="space-y-2.5 text-sm text-vl-ink-secondary">
-                                        <li><Link href="/login" prefetch="hover" className="hover:text-vl-ink transition-colors">Sign in to Portal</Link></li>
-                                        <li><Link href="/contact" prefetch="hover" className="hover:text-vl-ink transition-colors">Request Campus Pilot</Link></li>
-                                    </ul>
-                                </div>
-                                <div className="space-y-3">
-                                    <p className="text-xs font-semibold text-vl-ink">Runtime Guarantees</p>
-                                    <ul className="space-y-2 text-xs font-mono text-vl-ink-muted">
-                                        <li>Nix environments</li>
-                                        <li>SHA-256 VSIX Supply Chain</li>
-                                        <li>crun Isolated Containers</li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-vl-border/10 pt-8 text-xs text-vl-ink-muted sm:flex-row sm:items-center">
-                            <p>&copy; {new Date().getFullYear()} VisionLab Academic Infrastructure. All rights reserved.</p>
-                            <p className="font-mono">VisionLab · Campus learning platform</p>
-                        </div>
+                <footer className="lab-footer">
+                    <div className="lab-wrap">
+                        <Link href="/" aria-label="VisionLab home"><BrandLogo /></Link>
+                        {NAV_LINKS.map(item => <Link key={item.href} href={item.href}>{item.label}</Link>)}
+                        <span>© {new Date().getFullYear()} VisionLab</span>
                     </div>
                 </footer>
             </div>
-        </SmoothScroll>
+        </>
     );
 }

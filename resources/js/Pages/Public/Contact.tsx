@@ -1,7 +1,7 @@
 import React from 'react';
 import { useForm, usePage } from '@inertiajs/react';
 import { motion } from 'motion/react';
-import { Building2, CheckCircle2, Mail, Send, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Send } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { MagneticButton, SpotlightSurface } from '@/components/ui/Primitives';
 import type { SharedProps } from '@/types';
@@ -36,45 +36,10 @@ export default function Contact() {
                             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                             className="space-y-8 lg:col-span-5"
                         >
-                            <div className="space-y-4">
-                                <h1 className="font-display text-[clamp(2.4rem,4.6vw,4.1rem)] font-semibold leading-[1.03] tracking-[-0.035em] text-vl-ink text-balance">
-                                    Launch a VisionLab pilot on your campus.
-                                </h1>
-                                <p className="text-base leading-relaxed text-vl-ink-secondary">
-                                    Share your department profile, cohort volume, and syllabus stack. Our academic infrastructure team configures dedicated Nix templates and container quotas for evaluation.
-                                </p>
-                            </div>
-
-                            <div className="space-y-4">
-                                {[
-                                    {
-                                        icon: Building2,
-                                        title: 'Self-Hosted or Dedicated Cluster',
-                                        desc: 'Deploy on-premise behind your university firewall or inside an isolated regional VPC.',
-                                    },
-                                    {
-                                        icon: ShieldCheck,
-                                        title: 'Institutional Provisioning',
-                                        desc: 'No public self-signup. Admin-managed student IDs, CSV roster import, and role-scoped RBAC.',
-                                    },
-                                    {
-                                        icon: Mail,
-                                        title: 'Rate-Limited Verified Intake',
-                                        desc: 'Requests route directly to our campus onboarding queue with audit confirmation.',
-                                    },
-                                ].map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <div key={item.title} className="flex items-start gap-3.5 rounded-2xl bg-vl-surface/75 p-4">
-                                            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-sky-400" />
-                                            <div>
-                                                <p className="text-sm font-semibold text-vl-ink">{item.title}</p>
-                                                <p className="mt-0.5 text-xs leading-relaxed text-vl-ink-secondary">{item.desc}</p>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                            <p className="lab-eyebrow">Contact</p>
+                            <h1 className="font-display text-5xl font-medium tracking-tight">Plan a course pilot.</h1>
+                            <p className="lab-lead">Tell us what you teach, how many students will take part and which tools the course needs.</p>
+                            <p className="text-sm leading-6 text-vl-ink-secondary">Already taking a course? For an invitation or a password reset, contact your instructor or campus administrator.</p>
                         </motion.div>
 
                         <motion.div

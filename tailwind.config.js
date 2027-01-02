@@ -9,9 +9,9 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                display: ['"Plus Jakarta Sans"', '"Inter"', ...defaultTheme.fontFamily.sans],
-                sans: ['"Inter"', ...defaultTheme.fontFamily.sans],
-                mono: ['"JetBrains Mono"', ...defaultTheme.fontFamily.mono],
+                display: ['"Geist Variable"', '"Inter"', ...defaultTheme.fontFamily.sans],
+                sans: ['"Geist Variable"', ...defaultTheme.fontFamily.sans],
+                mono: ['"IBM Plex Mono"', ...defaultTheme.fontFamily.mono],
             },
             colors: {
                 /* Luminous Atelier — RGB channel semantic tokens with full alpha modifier support */

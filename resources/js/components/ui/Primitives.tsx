@@ -40,7 +40,7 @@ export function BrandLogo({
                     d="M 44.2,48.9 L 51.7,62.5 L 61.3,47.5 L 118.4,47.5 L 126.4,33.3 L 54.7,33.3 Z"
                 />
                 <path
-                    fill={inverted ? '#7DD3FC' : '#0284C7'}
+                    fill="#ff782c"
                     d="M 62.8,57.4 L 60.5,59.6 L 67.2,66.1 L 60.6,73.3 L 62.9,75.5 L 71.9,66.1 Z"
                 />
                 <path
@@ -54,7 +54,7 @@ export function BrandLogo({
                     d="M 90.1,110.6 L 126.3,110.6 L 134.5,96.2 L 98.1,96.2 Z"
                 />
                 <path
-                    fill={inverted ? '#5EEAD4' : '#0D9488'}
+                    fill="#ff782c"
                     d="M 72.3,72.5 L 85.8,72.5 L 85.8,75.6 L 72.3,75.6 Z"
                 />
             </svg>
@@ -65,10 +65,7 @@ export function BrandLogo({
                         inverted ? 'text-white' : 'text-vl-ink'
                     )}
                 >
-                    Vision
-                    <span className={inverted ? 'text-sky-200 font-medium' : 'text-sky-500 dark:text-sky-400 font-medium'}>
-                        Lab
-                    </span>
+                    Vision<span className="text-orange-700 dark:text-orange-400">Lab</span>
                 </span>
             )}
         </span>
@@ -164,7 +161,7 @@ export function MagneticButton({
         size === 'md' && 'px-6 py-2.5 text-sm',
         size === 'lg' && 'px-8 py-3.5 text-[15px]',
         variant === 'primary' &&
-            'text-white bg-gradient-to-b from-sky-500 via-blue-600 to-blue-700 hover:from-sky-400 hover:via-blue-500 hover:to-blue-600 shadow-[0_14px_34px_-8px_rgba(14,165,233,0.55),inset_0_1px_0_rgba(255,255,255,0.36)]',
+            'bg-orange-600 text-white hover:bg-orange-700 dark:bg-[#ff803f] dark:text-[#1b1009] dark:hover:bg-orange-300',
         variant === 'secondary' &&
             'text-vl-ink bg-vl-surface/90 hover:bg-vl-surface-raised ring-1 ring-inset ring-vl-border/20 shadow-[0_8px_24px_-8px_rgba(2,6,23,0.35),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-md',
         variant === 'ghost' &&

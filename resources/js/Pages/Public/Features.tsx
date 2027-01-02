@@ -1,133 +1,30 @@
-import React from 'react';
-import { motion } from 'motion/react';
-import { ArrowRight, CheckCircle2, Cpu, FileCode2, Lock, Server, ShieldCheck, Terminal } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
 import { PublicLayout } from '@/layouts/PublicLayout';
-import { MagneticButton, SpotlightSurface, StatusPill } from '@/components/ui/Primitives';
 
-const CAPABILITIES = [
-    {
-        icon: Terminal,
-        accent: 'sky' as const,
-        title: 'Deterministic Nix-Backed Workspaces',
-        body: 'Choose a prebuilt environment for your project. Students and staff can run a starter in the editor and keep their work between sessions.',
-        specs: ['Six starter templates', 'Read-only Nix tools', 'Persistent project files'],
-    },
-    {
-        icon: ShieldCheck,
-        accent: 'amber' as const,
-        title: 'Human-in-the-Loop AI Patch Sandbox',
-        body: 'Direct AI writes are forbidden at the API boundary. Every assistant edit stages inside ai_pending_patches with unified diffs, snapshots, one-click rollback, and immutable audit entries.',
-        specs: ['OpenAI-compatible SSE proxy', 'Explicit Approve / Reject student review', 'Zero unauthorized workspace file writes'],
-    },
-    {
-        icon: Lock,
-        accent: 'teal' as const,
-        title: 'VisionGuard Exam Lockdown & Forensics',
-        body: 'Faculty configure locked assessments that collect authorship signals — keystroke cadence, reviewed AI patch deltas, focus-loss counts, and paste volumes — directly inside the grading workflow.',
-        specs: ['Confidence-scored authorship ratio', 'Live grading queue forensics view', 'Privacy-respecting telemetry without spyware'],
-    },
-    {
-        icon: Cpu,
-        accent: 'sky' as const,
-        title: 'SHA-256 Verified VSIX Extension Supply Chain',
-        body: 'Admins curate an institutional extension catalog. Every uploaded .vsix artifact is SHA-256 hashed and verified before syncing across global, course-level, or per-workspace containers.',
-        specs: ['Integrity failure event telemetry', 'Automated background sync jobs', 'Zero unmanaged third-party extension installs'],
-    },
-    {
-        icon: Server,
-        accent: 'teal' as const,
-        title: 'Multi-Campus LMS & Academic ERP',
-        body: 'Manage campuses, academic departments, course batches, rosters, CSV bulk enrollments, fee challans, faculty records, and digital library assets alongside your live container fleet.',
-        specs: ['Role-scoped RBAC (Admin, Instructor, Student)', 'Real-time /healthz infrastructure probes', 'Sanctum token revocation on suspension'],
-    },
-    {
-        icon: FileCode2,
-        accent: 'amber' as const,
-        title: 'Move between courses and labs',
-        body: 'Navigate between your dashboard, courses and assignments without reloading the entire page. Use the keyboard shortcut to find a destination.',
-        specs: ['In-app navigation', 'Persistent keyboard Command Palette (⌘K)', 'Dual-light Obsidian & Pearl studio themes'],
-    },
+const platform = [
+    ['Start a project', 'Choose Python, JavaScript, TypeScript, PHP, Go or SQLite. Each managed starter includes a sample file and a command to run in the terminal.'],
+    ['Work together', 'Discuss a problem in workspace chat. Where your institution has set up video, start a call from the editor.'],
+    ['Review an edit', 'When Vision AI is available, attach your selection or a file, then ask for help. Read the proposed changes and decide which ones to apply.'],
+    ['Hand in coursework', 'Open the assignment to check the due date and submission requirements. Saving a file keeps your draft. Submitting hands it in for grading.'],
+    ['Give feedback', 'Use the submission queue to find work awaiting review. Record grades and feedback so students can see how they did.'],
+    ['Manage a department', 'Invite people, assign roles, choose workspace limits and review recent administrative activity.'],
 ];
 
 export default function Features() {
-    return (
-        <PublicLayout title="Architecture & Capabilities">
-            <section className="relative pt-36 pb-20">
-                <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-10">
-                    <motion.div
-                        initial={{ opacity: 0, y: 18 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                        className="max-w-3xl space-y-6"
-                    >
-                        <StatusPill tone="sky">Sovereign Platform Architecture</StatusPill>
-                        <h1 className="font-display text-[clamp(2.6rem,5.2vw,4.8rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-vl-ink text-balance">
-                            Every container, extension, and AI diff governed under one roof.
-                        </h1>
-                        <p className="max-w-[60ch] text-base leading-relaxed text-vl-ink-secondary sm:text-lg">
-                            VisionLab replaces fragmented student VMs, unmanaged AI plugins, and disconnected grading spreadsheets with a verifiable university coding platform.
-                        </p>
-                    </motion.div>
-
-                    <div className="mt-16 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        {CAPABILITIES.map((cap, idx) => {
-                            const Icon = cap.icon;
-                            return (
-                                <motion.div
-                                    key={cap.title}
-                                    initial={{ opacity: 0, y: 20 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true, amount: 0.2 }}
-                                    transition={{ duration: 0.45, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                                >
-                                    <SpotlightSurface accent={cap.accent} className="h-full p-7 sm:p-8">
-                                        <div className="flex h-full flex-col justify-between gap-6">
-                                            <div className="space-y-4">
-                                                <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-vl-bg/80 text-sky-400">
-                                                    <Icon className="h-5 w-5" />
-                                                </div>
-                                                <h2 className="font-display text-2xl font-semibold tracking-tight text-vl-ink">
-                                                    {cap.title}
-                                                </h2>
-                                                <p className="text-sm leading-relaxed text-vl-ink-secondary">{cap.body}</p>
-                                            </div>
-
-                                            <ul className="space-y-2 border-t border-vl-border/12 pt-5">
-                                                {cap.specs.map((spec) => (
-                                                    <li key={spec} className="flex items-center gap-2.5 text-xs text-vl-ink-secondary">
-                                                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-teal-400" />
-                                                        <span>{spec}</span>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                    </SpotlightSurface>
-                                </motion.div>
-                            );
-                        })}
-                    </div>
-
-                    <div className="mt-20 flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-vl-surface/80 p-8 shadow-vl-panel">
-                        <div className="space-y-1.5">
-                            <h3 className="font-display text-2xl font-semibold text-vl-ink">
-                                Ready to inspect a dedicated institutional cluster?
-                            </h3>
-                            <p className="text-sm text-vl-ink-secondary">
-                                Request a campus pilot or review the platform documentation.
-                            </p>
-                        </div>
-                        <div className="flex flex-wrap gap-3">
-                            <MagneticButton href="/contact" variant="primary">
-                                Request Campus Pilot
-                                <ArrowRight className="h-4 w-4" />
-                            </MagneticButton>
-                            <MagneticButton href="/docs" variant="secondary">
-                                Read Documentation
-                            </MagneticButton>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </PublicLayout>
-    );
+    return <PublicLayout title="Platform">
+        <div className="lab-wrap lab-page">
+            <p className="lab-eyebrow">Platform</p>
+            <div className="lab-split">
+                <h1>From the first lab to the final grade.</h1>
+                <div><p className="lab-lead">The editor and your course share a workspace. Students can run code, ask for help and return to their assignments without setting up a local toolchain.</p>
+                    <Link href="/docs" className="lab-more">Read the student guide <ArrowRight/></Link></div>
+            </div>
+            <div className="platform-list">
+                {platform.map(([title,copy],i) => <section key={title}>
+                    <span>0{i+1}</span><h2>{title}</h2><p>{copy}</p>
+                </section>)}
+            </div>
+        </div>
+    </PublicLayout>;
 }

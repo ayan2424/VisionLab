@@ -22,6 +22,8 @@
         "vite": "^6.0.11"
     },
     "dependencies": {
+        "@fontsource-variable/geist": "6.0.2",
+        "@fontsource/ibm-plex-mono": "6.0.2",
         "@gsap/react": "^2.1.2",
         "@inertiajs/react": "^2.0.0",
         "@react-three/drei": "^10.0.0",
@@ -34,6 +36,7 @@
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "recharts": "^2.15.0",
+        "simple-icons": "16.42.0",
         "tailwind-merge": "^3.0.1",
         "three": "^0.170.0"
     }

@@ -28,14 +28,14 @@ export default function Login({
     };
 
     return (
-        <AuthLayout title="Sign in to Portal">
+        <AuthLayout title="Sign in">
             <div className="space-y-7">
                 <div className="space-y-2">
                     <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-vl-ink">
-                        Sign in to Portal
+                        Sign in
                     </h1>
                     <p className="text-sm text-vl-ink-secondary">
-                        Use your institutionally provisioned VisionLab credentials.
+                        Use the email address registered with your institution.
                     </p>
                 </div>
 
@@ -48,7 +48,7 @@ export default function Login({
                 <form onSubmit={submit} className="space-y-5">
                     <div>
                         <label htmlFor="email" className="mb-2 block text-xs font-medium text-vl-ink-secondary">
-                            Institutional Email
+                            Email address
                         </label>
                         <input
                             id="email"
@@ -72,7 +72,7 @@ export default function Login({
                             {canResetPassword && (
                                 <a
                                     href="/forgot-password"
-                                    className="text-xs font-medium text-sky-500 hover:text-sky-400 transition-colors"
+                                    className="text-xs font-medium text-vl-accent hover:text-vl-accent transition-colors"
                                 >
                                     Forgot password?
                                 </a>
@@ -105,7 +105,7 @@ export default function Login({
                             type="checkbox"
                             checked={data.remember}
                             onChange={(e) => setData('remember', e.target.checked)}
-                            className="h-4 w-4 rounded border-vl-border/30 bg-vl-surface text-sky-500 focus:ring-sky-400"
+                            className="h-4 w-4 rounded border-vl-border/30 bg-vl-surface text-vl-accent focus:ring-sky-400"
                         />
                         Keep me signed in on this workstation
                     </label>
@@ -118,15 +118,15 @@ export default function Login({
                         className="w-full"
                     >
                         <Lock className="h-4 w-4" />
-                        {processing ? 'Authenticating...' : 'Sign in to Portal'}
+                        {processing ? 'Signing in…' : 'Sign in'}
                         <ArrowRight className="h-4 w-4" />
                     </MagneticButton>
                 </form>
 
                 <div className="rounded-2xl bg-vl-surface/80 p-5 text-xs leading-relaxed text-vl-ink-secondary">
-                    {canRegister ? <Link href="/register" className="font-semibold text-sky-500">Create a student account</Link> : 'Accounts are provisioned by campus administrators.'} Need access for a department?{' '}
-                    <Link href="/contact" prefetch="hover" className="font-medium text-sky-500 hover:underline">
-                        Request a Campus Pilot
+                    {canRegister ? <Link href="/register" className="font-semibold text-vl-accent">Create a student account</Link> : 'Ask your campus administrator for an account.'} {' '}
+                    <Link href="/contact" prefetch="hover" className="font-medium text-vl-accent hover:underline">
+                        Contact us
                     </Link>
                     .
                 </div>
