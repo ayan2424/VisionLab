@@ -1259,15 +1259,20 @@ SH;
         }
 
         $language = $workspace->assignment?->starter_language ?: $workspace->language;
-        $source = $workspace->assignment?->starter_code ?: $this->starterCode($language);
-        $prepare = new Process([
-            $this->dockerCmd(), 'run', '--rm', '--network', 'none', '-i',
-            '-v', $volume.':/project', 'alpine', 'sh', '-ec',
-            'chown 1000:1000 /project; if [ -z "$(ls -A /project)" ]; then cat > "$1"; chown 1000:1000 "$1"; fi',
-            '--', '/project/main.'.$this->fileExtension($language),
-        ]);
-        $prepare->setInput($source);
-        $prepare->mustRun();
+        $environment = null;
+        if (NixEnvironment::enabled() && NixEnvironment::describe($language, $workspace->template)) {
+            $environment = NixEnvironment::provision($workspace, $this->dockerCmd(), $volume, $language);
+        } else {
+            $source = $workspace->assignment?->starter_code ?: $this->starterCode($language);
+            $prepare = new Process([
+                $this->dockerCmd(), 'run', '--rm', '--network', 'none', '-i',
+                '-v', $volume.':/project', 'alpine', 'sh', '-ec',
+                'chown 1000:1000 /project; if [ -z "$(ls -A /project)" ]; then cat > "$1"; chown 1000:1000 "$1"; fi',
+                '--', '/project/main.'.$this->fileExtension($language),
+            ]);
+            $prepare->setInput($source);
+            $prepare->mustRun();
+        }
 
         $quota = $this->resolveQuota($workspace);
         $port = $this->allocatePort();
@@ -1281,6 +1286,7 @@ SH;
             '--memory', ($quota['memory_mb'] ?? 1024).'m', '--cpu-shares', (string) ($quota['cpu_shares'] ?? 1024),
             '-e', 'HOME=/home/coder', '-v', $volume.':'.$folder,
             ...($runtime ? ['-v', $runtime.':/opt/code-server:ro'] : []),
+            ...($environment ? NixEnvironment::mount($environment['profile']) : []),
             '-p', '127.0.0.1:'.$port.':8080',
             '-e', 'VISION_MEETING_HOST=' . (\App\Http\Controllers\WorkspaceCallController::configured()
                 ? config('visionlab.jitsi.domain') : ''),
@@ -1292,7 +1298,8 @@ SH;
         $process->mustRun();
         $id = trim($process->getOutput());
         $workspace->update(['port' => $port, 'status' => 'starting', 'container_id' => $id,
-            'heartbeat_at' => now(), 'container_image' => $image]);
+            'heartbeat_at' => now(), 'container_image' => $image,
+            'quota_data' => [...($workspace->quota_data ?? []), 'environment' => $environment]]);
 
         return ['port' => $port, 'url' => "/ide/{$port}/?folder={$folder}", 'token' => $workspace->token, 'container_id' => $id];
     }

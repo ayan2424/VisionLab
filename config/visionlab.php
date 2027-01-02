@@ -7,6 +7,7 @@ return [
     |--------------------------------------------------------------------------
     */
     'docker_bin' => env('VISIONLAB_DOCKER_BIN', 'docker'),
+    'nix_volume' => env('VISIONLAB_NIX_VOLUME'),
     'ide_gateway' => env('VISIONLAB_IDE_GATEWAY', false),
     'ide_engine' => env('VISIONLAB_IDE_ENGINE', 'visionlab'),
     'code_server_path' => env('VISIONLAB_CODE_SERVER_PATH'),

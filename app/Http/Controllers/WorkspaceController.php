@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AiPendingPatch;
 use App\Models\Workspace;
 use App\Services\CodeServerManager;
+use App\Services\NixEnvironment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,10 +42,13 @@ class WorkspaceController extends Controller
     /** Show workspace creation form */
     public function create()
     {
+        $this->authorize('create', Workspace::class);
         $templates = \App\Models\WorkspaceTemplate::where('is_active', true)->get();
 
         return Inertia::render('Workspace/Create', [
+            'managed' => NixEnvironment::enabled(),
             'templates' => $templates->map(fn ($template) => [
+                'environment' => NixEnvironment::enabled() ? NixEnvironment::describe($template->language, $template) : null,
                 ...$template->only('id', 'name', 'description', 'language'),
                 'appearance' => $template->appearance(),
                 'hasTask' => $template->launchTask() !== null,
@@ -55,6 +59,7 @@ class WorkspaceController extends Controller
     /** Create personal workspace */
     public function store(Request $request)
     {
+        $this->authorize('create', Workspace::class);
         $request->validate([
             'name'        => 'required|string|max:100|regex:/^[a-zA-Z0-9\-_ ]+$/',
             'template_id' => 'required|exists:workspace_templates,id,is_active,1',
@@ -72,7 +77,10 @@ class WorkspaceController extends Controller
             return redirect()->back()->with('error', "You have reached your limit of {$quota->max_workspaces} active workspaces. Please delete an existing workspace to create a new one.");
         }
 
-        $template = \App\Models\WorkspaceTemplate::find($request->template_id);
+        $template = \App\Models\WorkspaceTemplate::where('is_active', true)->findOrFail($request->template_id);
+        if (NixEnvironment::enabled() && !NixEnvironment::describe($template->language, $template)) {
+            return back()->withErrors(['template_id' => 'This template requires a separate environment build. Choose a ready profile.']);
+        }
 
         $workspace = Workspace::create([
             'student_id'  => $user->id,
@@ -98,6 +106,7 @@ class WorkspaceController extends Controller
             'workspace'          => $workspace->fresh(),
             'workspaceName'      => $workspace->name,
             'roomSlug'           => 'ws-' . $workspace->id,
+            'nativeStudio'       => config('visionlab.ide_engine') === 'vision-dev' && config('visionlab.ide_gateway'),
             'videoEnabled'       => WorkspaceCallController::enabled($workspace),
             'reverbConfig'       => self::reverbConfig(),
             'vscodeUrl'          => null,
@@ -160,6 +169,7 @@ class WorkspaceController extends Controller
             'slug' => $workspace->slug,
             'ai' => $workspace->permitsAi() && filled(config('visionlab.ai.api_key')),
             'video' => WorkspaceCallController::enabled($workspace),
+            'environment' => $workspace->quota_data['environment'] ?? null,
         ])->header('Cache-Control', 'private, no-store');
     }
 

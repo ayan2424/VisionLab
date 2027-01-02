@@ -23,7 +23,7 @@ class EditorAccessTest extends TestCase
         $this->actingAs($owner)->getJson('/editor-access/9003')->assertOk()
             ->assertJsonPath('workspace', $workspace->id)
             ->assertJsonPath('slug', $workspace->slug)
-            ->assertJsonStructure(['ai', 'video'])
+            ->assertJsonStructure(['ai', 'video', 'environment'])
             ->assertJsonMissingPath('token');
         $workspace->update(['status' => 'stopped']);
         $this->getJson('/editor-access/9003')->assertNotFound();

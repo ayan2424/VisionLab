@@ -31,10 +31,10 @@ class WorkspacePolicy
         return $workspace->isOwnedBy($user);
     }
 
-    /** Only students can create workspaces. */
+    /** Students and teaching staff may create personal labs. */
     public function create(User $user): bool
     {
-        return $user->isStudent();
+        return $user->isStudent() || $user->isInstructor() || $user->isAdmin();
     }
 
     /** Only owner or admin can start/stop a workspace. */

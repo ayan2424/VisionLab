@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             ExtensionSeeder::class,
             CourseSeeder::class,
             WorkspaceTemplateSeeder::class,
+            ...(\App\Services\NixEnvironment::enabled() ? [NixTemplateSeeder::class] : []),
             InstituteErpSeeder::class,
             ExtendedLmsErpSeeder::class,
             WorkspaceQuotaSeeder::class,
