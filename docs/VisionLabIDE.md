@@ -23,13 +23,45 @@ The script prints the temporary build directory. Keep the output outside the por
 
 ## Runtime
 
-For a local release, set VISIONLAB_IDE_ENGINE=vision-dev, VISIONLAB_IDE_GATEWAY=true, VISIONLAB_CONTAINER_IMAGE=node:22-bookworm-slim and VISIONLAB_CODE_SERVER_PATH to the absolute release directory. The manager mounts this directory read-only. To package an image with the Nix profile, build into docker/workspace/vision-dev, run `docker build -t visionlab/workspace:vision-dev docker/workspace`, then use that image with the same engine and gateway and omit VISIONLAB_CODE_SERVER_PATH. The separate Nix image needs a build and smoke test on the target host.
+For a local release, set VISIONLAB_IDE_ENGINE=vision-dev, VISIONLAB_IDE_GATEWAY=true, VISIONLAB_CONTAINER_IMAGE=node:22-bookworm-slim and VISIONLAB_CODE_SERVER_PATH to the absolute release directory. The manager mounts this directory read-only. Keep the IDE container image and Nix store separate for this setup. The legacy image with a built-in Nix store has a different layout. Do not mount a second Nix store over it.
+
+## Managed Nix environments
+
+Use the Linux x64 IDE host with the Docker daemon local to the Laravel process. Provision a **new** named volume on each upgrade. Keep Docker access restricted to the trusted host. The one-time builder needs access to the official Nix releases and cache. It checks both archive digests, uses signed binary substitutes and builds only [the maintained profiles](../ide/nix/default.nix). The application and database continue to run directly on the host.
+
+```sh
+bash scripts/build-nix-profiles.sh vision_ide_release_2511
+```
+
+Set `VISIONLAB_NIX_VOLUME=vision_ide_release_2511` in the portal environment alongside the vision-dev runtime settings. Include `ide/nix/profile.sh` with the host installation. Login shells source this file from a read-only bind mount to retain the selected tools after resetting PATH. Refresh cached configuration and restart long-running workers if necessary. Test the new store before enabling templates for users.
+
+```sh
+php scripts/check-nix-profiles.php
+php artisan db:seed --class=NixTemplateSeeder
+```
+
+The check creates disposable projects, runs the generated tasks without networking under UID 1000 and verifies that edited files and custom tasks survive provisioning. The seeder keeps existing named templates unchanged. In Workspaces, choose New Workspace and select a template. The Nix tab lists probed versions, a manual starter task and a terminal. The default theme is Ember. Midnight remains available through Color Theme.
+
+| Template | Profile | Command |
+| --- | --- | --- |
+| JavaScript | node | `node main.js` |
+| TypeScript | node | `node --experimental-strip-types main.ts` |
+| Python | python | `python3 main.py` |
+| SQLite | python | `sqlite3 lab.db < main.sql` |
+| PHP | php | `php main.php` |
+| Go | go | `go run main.go` |
+
+Git, Bash and jq are shared. TypeScript uses Node’s type stripping and does not type-check. Go builds in the project volume because the editor keeps temporary system directories non-executable. Project volume data persists between sessions. Files outside that volume may be lost when the editor is recreated.
+
+A profile selects the default tools via PATH. It is not a package access boundary. Projects cannot write to the shared store. The portal does not evaluate project Nix expressions, run custom bootstrap scripts or clone arbitrary repositories on startup. Those templates need a separate reviewed build before they can use this path. Review commands and project changes before granting trust. Recreate existing editors to switch stores. Keep the previous store and release until rollback checks pass.
+
+## Gateway access
 
 The gateway strips inbound forwarding headers and generates the editor base path from the authorized port. It checks the Laravel session, running workspace and access policy on HTTP and WebSocket requests. It revalidates open editor sockets every 20 seconds. Keep the raw editor listener on loopback and prohibit traffic between IDE containers. The editor does not prompt for another password behind this gateway. A guest or unrelated user should get 403. For an authorized 403, check the session, workspace status, container mapping, forwarded host and browser Origin. Inspect a CSP failure separately in the console. Do not disable origin checks, workspace trust or the browser policy.
 
 ## Native tools
 
-The workbench contribution lives in `lib/vscode/src/vs/workbench/contrib/vision/browser`. Select vision.dev in the status bar or use the command palette. The right panel offers workspace chat, saved files, video and Vision AI. Chat loads the latest messages, then polls while visible. Cloud opens files in the editor. AI requests use the portal's existing provider and approval pipeline through session-authenticated routes. Select text and attach it explicitly for code context. Reviews require server-side write permission. A configured AI provider and a JWT-enabled meeting host are required to exercise live generation and calls. The browser never receives a provider secret.
+The workbench contribution lives in `lib/vscode/src/vs/workbench/contrib/vision/browser`. Select vision.dev in the status bar or use the command palette. The right panel offers Nix tools, workspace chat, saved files, video and Vision AI. Chat loads the latest messages, then polls while visible. Cloud opens files in the editor. AI requests use the portal's existing provider and approval pipeline through session-authenticated routes. Select text and attach it explicitly for code context. Reviews require server-side write permission. A configured AI provider and a JWT-enabled meeting host are required to exercise live generation and calls. The browser never receives a provider secret.
 
 ## Release checks and rollback
 

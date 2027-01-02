@@ -1,4 +1,5 @@
 import './vision.css';
+import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
@@ -20,9 +21,9 @@ import { IEditorService } from '../../../services/editor/common/editorService.js
 import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
 
-const tabs = { agent: 'Vision AI', chat: 'Chat', video: 'Video', cloud: 'Cloud' };
+const tabs = { environment: 'Nix', agent: 'Vision AI', chat: 'Chat', video: 'Video', cloud: 'Cloud' };
 type Tab = keyof typeof tabs;
-type Lab = { workspace: number; slug: string; video: boolean; ai: boolean };
+type Lab = { workspace: number; slug: string; video: boolean; ai: boolean; environment?: { name: string; profile: string; tools: string[]; command?: string; task?: string } };
 type Message = { role: 'user' | 'assistant'; content: string };
 type Review = { id: number; file_path: string; diff: string };
 type Call = { room_name: string; jwt: string; jitsi_domain: string; can_end: boolean };
@@ -68,7 +69,7 @@ class VisionPane extends ViewPane {
 	private readonly history: Message[] = [];
 	private content!: HTMLElement;
 	private nav!: HTMLElement;
-	private tab: Tab = 'chat';
+	private tab: Tab = 'environment';
 	private interval?: ReturnType<typeof setInterval>;
 	private call?: Call;
 
@@ -100,6 +101,7 @@ class VisionPane extends ViewPane {
 			element(page, 'div', lab.slug, 'label');
 			const base = '/workspace/' + encodeURIComponent(lab.slug);
 			switch (tab) {
+				case 'environment': return this.environment(page, lab);
 				case 'cloud': return await this.cloud(page, base);
 				case 'video': return this.video(page, base, lab);
 				case 'chat': return await this.chat(page, base);
@@ -109,6 +111,31 @@ class VisionPane extends ViewPane {
 			element(page, 'p', String(error), 'failure');
 			button(page, 'Retry', () => this.showTab(tab));
 		}
+	}
+
+	private environment(page: HTMLElement, lab: Lab) {
+		const env = lab.environment;
+		element(page, 'h3', env?.name ?? 'Workspace');
+		const command = (id: string, ...args: string[]) =>
+			this.instantiationService.invokeFunction(a => a.get(ICommandService).executeCommand<void>(id, ...args));
+		if (env) {
+			element(page, 'div', 'Nix  /  ' + env.profile, 'profile');
+			element(page, 'h4', 'Installed tools');
+			const tools = element(page, 'div', '', 'tool-list');
+			for (const name of env.tools) {
+				element(tools, 'span', name);
+			}
+			if (env.command && env.task) {
+				element(page, 'h4', 'Project task');
+				element(page, 'pre', env.command, 'task');
+				element(page, 'p', 'Review the task before running it. Only trust projects you know.');
+				button(page, 'Run starter', () => command('workbench.action.tasks.runTask', env.task!), 'primary');
+			}
+		} else {
+			element(page, 'p', 'This workspace uses its base image. No managed Nix profile is attached.');
+		}
+		button(page, 'Open terminal', () => command('workbench.action.terminal.new'), 'file');
+		button(page, 'Browse cloud files', () => this.showTab('cloud'), 'file');
 	}
 
 	private async cloud(page: HTMLElement, base: string) {
@@ -275,11 +302,21 @@ for (const tab of Object.keys(tabs) as Tab[]) {
 }
 
 class VisionStatus extends Disposable {
-	constructor(@IStatusbarService status: IStatusbarService) {
+	constructor(@IStatusbarService status: IStatusbarService, @ICommandService commands: ICommandService) {
 		super();
+		// The portal may open a known view. It never supplies a command, file or shell input.
+		const receive = (event: MessageEvent) => {
+			if (event.origin !== location.origin || event.source !== window.parent || window.parent === window) { return; }
+			const tab = event.data?.visionView;
+			if (typeof tab === 'string' && Object.hasOwn(tabs, tab)) {
+				void commands.executeCommand('vision.' + tab);
+			}
+		};
+		window.addEventListener('message', receive);
+		this._register(toDisposable(() => window.removeEventListener('message', receive)));
 		this._register(status.addEntry({
-			name: 'vision.dev', text: '$(layers) vision.dev', ariaLabel: 'Open vision.dev workspace chat',
-			tooltip: 'Open chat, video, cloud files and Vision AI', command: 'vision.chat'
+			name: 'vision.dev', text: '$(layers) vision.dev', ariaLabel: 'Open the vision.dev environment',
+			tooltip: 'Nix environment and workspace tools', command: 'vision.environment'
 		}, 'vision.studio.status', StatusbarAlignment.LEFT, 1000));
 	}
 }

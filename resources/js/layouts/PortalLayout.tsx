@@ -926,7 +926,7 @@ export function PortalLayout({
                             onClick={toggleAi}
                             aria-pressed={aiOpen}
                             aria-label="Toggle Vision AI Sidebar"
-                            title="Vision AI Copilot (⌘J)"
+                            title="Vision AI (⌘J)"
                             className={cn(
                                 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.95]',
                                 aiOpen

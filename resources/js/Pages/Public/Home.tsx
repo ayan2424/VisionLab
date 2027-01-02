@@ -38,8 +38,8 @@ const HERO_MODES: Array<{
     {
         id: 'nix',
         label: 'Nix Runtime',
-        spec: '.vision/dev.nix · crun isolated',
-        detail: 'Inspect how every student laptop boots identical pinned compilers with zero host drift.',
+        spec: 'Read-only Nix profiles',
+        detail: 'Explore the prebuilt tools available in each vision.dev workspace.',
         tone: 'sky',
     },
     {
@@ -53,7 +53,7 @@ const HERO_MODES: Array<{
         id: 'sha',
         label: 'VSIX SHA-256',
         spec: 'signed offline registry · verified',
-        detail: 'See institutional VS Code extensions verified against cryptographic SHA-256 digests before mounting.',
+        detail: 'See institutional vision.dev extensions verified against cryptographic SHA-256 digests before mounting.',
         tone: 'teal',
     },
 ];
@@ -74,9 +74,9 @@ const CAMPUS_ROLES = [
         id: 'student',
         label: 'Student Seat',
         icon: Terminal,
-        headline: 'Zero setup friction. Full VS Code power from minute one.',
+        headline: 'Open your project in vision.dev.',
         summary:
-            'Open your browser in lecture hall or dorm and land inside a persistent Nix-backed VS Code workspace preloaded with your course compilers, rubrics, and gated AI tutor.',
+            'Open your browser in lecture hall or dorm and land inside a persistent Nix-backed vision.dev workspace preloaded with your course compilers, rubrics, and gated AI tutor.',
         highlights: [
             'One-click assignment workspace launch with persistent Docker volume',
             'Inspect every AI-suggested diff line-by-line before writing to disk',
@@ -92,7 +92,7 @@ const CAMPUS_ROLES = [
         icon: GraduationCap,
         headline: 'Grade real engineering work with objective authorship telemetry.',
         summary:
-            'Lock course toolchains once in .vision/dev.nix, inspect student workspaces directly, and review VisionGuard authorship forensics right beside submitted code.',
+            'Select a prebuilt environment, inspect student workspaces directly, and review VisionGuard authorship forensics right beside submitted code.',
         highlights: [
             'Inspect live student containers inside your assigned courses',
             'Review human keystrokes vs reviewed AI patches and paste events',
@@ -172,7 +172,7 @@ const PATCH_SCENARIOS: PatchScenario[] = [
     },
     {
         id: 'nix',
-        file: '.vision/dev.nix',
+        file: 'ide/nix/default.nix',
         title: 'Pin GCC 13 and Valgrind for memory-safety assignment',
         summary: 'Locks reproducible compiler binaries across every enrolled seat in CS-301.',
         hunk: '@@ -3,3 +3,5 @@',
@@ -186,52 +186,12 @@ const PATCH_SCENARIOS: PatchScenario[] = [
 ];
 
 const NIX_PRESETS = [
-    {
-        id: 'python',
-        label: 'Python & Data',
-        quota: '2 vCPU · 2048 MB · 2 GB Vol',
-        code: `{ pkgs ? import <nixpkgs> {} }:
-pkgs.mkShell {
-  name = "cs204-python-ml";
-  packages = with pkgs; [
-    python312
-    python312Packages.numpy
-    python312Packages.pytest
-    ruff
-  ];
-}`,
-    },
-    {
-        id: 'systems',
-        label: 'Systems C / Rust',
-        quota: '2 vCPU · 4096 MB · 4 GB Vol',
-        code: `{ pkgs ? import <nixpkgs> {} }:
-pkgs.mkShell {
-  name = "cs301-operating-systems";
-  packages = with pkgs; [
-    gcc13
-    gdb
-    valgrind
-    rustc
-    cargo
-  ];
-}`,
-    },
-    {
-        id: 'web',
-        label: 'Full-Stack Web',
-        quota: '2 vCPU · 2048 MB · 3 GB Vol',
-        code: `{ pkgs ? import <nixpkgs> {} }:
-pkgs.mkShell {
-  name = "se210-web-engineering";
-  packages = with pkgs; [
-    nodejs_22
-    php83
-    postgresql_16
-    git
-  ];
-}`,
-    },
+    { id: 'python', label: 'Python & SQLite', tools: 'Python · SQLite', code: `python3 main.py
+sqlite3 lab.db < main.sql` },
+    { id: 'node', label: 'Node.js', tools: 'Node.js · npm', code: `node main.js
+node --experimental-strip-types main.ts` },
+    { id: 'php', label: 'PHP', tools: 'PHP 8.4', code: 'php main.php' },
+    { id: 'go', label: 'Go', tools: 'Go', code: 'go run main.go' },
 ];
 
 const LIFECYCLE_STAGES = [
@@ -243,7 +203,7 @@ const LIFECYCLE_STAGES = [
     {
         step: '02',
         title: 'Boot Nix Seat',
-        detail: 'Students click into a browser IDE where .vision/dev.nix mounts identical pinned compilers inside crun.',
+        detail: 'Students open a browser workspace with the selected Nix profile mounted read-only.',
     },
     {
         step: '03',
@@ -259,8 +219,8 @@ const LIFECYCLE_STAGES = [
 
 const SECURITY_INVARIANTS = [
     {
-        title: 'Rootless crun Container Isolation',
-        detail: 'Strict path-traversal guards, non-root Linux namespaces, and per-cohort memory/CPU limits.',
+        title: 'Workspace isolation',
+        detail: 'The editor runs as a non-root user with a dedicated project volume.',
     },
     {
         title: 'Zero Public Self-Registration',
@@ -298,7 +258,7 @@ const FAQ_ITEMS = [
         a: 'Instructors can enable Exam Lockdown per course or assignment. VisionLab restricts external extensions, freezes AI tutor access according to exam policy, and streams live container status and forensic activity to the Faculty Studio.',
     },
     {
-        q: 'How are VS Code extensions kept safe in air-gapped or strict campus networks?',
+        q: 'How are vision.dev extensions kept safe in air-gapped or strict campus networks?',
         a: 'Admins upload approved .vsix packages to VisionLab’s offline extension registry. Before syncing into any student workspace, the runtime verifies the cryptographic SHA-256 checksum and rejects any tampered artifact.',
     },
     {
@@ -422,7 +382,7 @@ export default function Home() {
                                 </h1>
 
                                 <p className="vl-hero-stagger max-w-[46ch] text-base leading-relaxed text-vl-ink-secondary sm:text-[17px]">
-                                    Deterministic Nix-backed VS Code containers, student-approved AI patch diffs, SHA-256 verified extensions, and campus ERP — built for institutional control.
+                                    Deterministic Nix-backed vision.dev containers, student-approved AI patch diffs, SHA-256 verified extensions, and campus ERP — built for institutional control.
                                 </p>
 
                                 <div className="vl-hero-stagger flex flex-wrap items-center gap-3 pt-1">
@@ -551,7 +511,7 @@ export default function Home() {
                                     Step inside a live 3D university coding lab
                                 </h2>
                                 <p className="text-base leading-relaxed text-vl-ink-secondary">
-                                    Click any student workstation in Hall 04 to inspect container CPU, memory, human authorship ratios, or launch the read-only AI Lab Copilot drawer.
+                                    Click any student workstation in Hall 04 to inspect container CPU, memory, human authorship ratios, or launch the read-only Vision AI drawer.
                                 </p>
                             </div>
 
@@ -942,14 +902,14 @@ export default function Home() {
                                     <div className="flex flex-wrap items-start justify-between gap-4">
                                         <div className="space-y-2">
                                             <h3 className="font-display text-2xl font-semibold tracking-tight text-vl-ink">
-                                                Declarative Course Profiles
+                                                Nix starter commands
                                             </h3>
                                             <p className="max-w-lg text-sm text-vl-ink-secondary">
-                                                Switch course tracks to inspect the exact pinned Nix packages and container quotas deployed to every student seat.
+                                                Choose a toolchain to see the run command for each starter template.
                                             </p>
                                         </div>
                                         <span className="rounded-full bg-sky-500/15 px-3.5 py-1.5 font-mono text-[11px] text-sky-600 dark:text-sky-300">
-                                            {activeNix.quota}
+                                            {activeNix.tools}
                                         </span>
                                     </div>
 

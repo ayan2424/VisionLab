@@ -61,7 +61,7 @@ export function AuthLayout({
                 </div>
 
                 <div className="relative z-10 flex items-center justify-between text-xs font-mono text-slate-400">
-                    <span>Sovereign VS Code + Nix</span>
+                    <span>vision.dev + Nix</span>
                     <span>SHA-256 Verified Runtime</span>
                 </div>
             </div>

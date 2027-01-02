@@ -42,14 +42,14 @@ export default function WorkspaceIndex({
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                     <div className="space-y-1">
                         <h2 className="font-display text-2xl font-semibold tracking-[-0.025em] text-vl-ink sm:text-3xl">
-                            Isolated Nix &amp; VS Code Containers
+                            Your vision.dev workspaces
                         </h2>
                         <p className="text-sm text-vl-ink-secondary">
                             Using{' '}
                             <span className="font-mono text-sky-500 dark:text-sky-400 tabular-nums">
                                 {workspaces.length} / {quota.max_workspaces}
                             </span>{' '}
-                            active container slots ({quota.memory_mb ?? 2048} MB RAM limit per workspace).
+                            workspace slots ({quota.memory_mb ?? 2048} MB configured per workspace).
                         </p>
                     </div>
                     <MagneticButton href="/workspace/create" size="md" variant="primary">

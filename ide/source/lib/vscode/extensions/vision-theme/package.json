@@ -1,27 +1,49 @@
 {
- "name": "vision-theme", "displayName": "vision.dev • Midnight", "publisher": "visionlab",
- "version": "1.0.0", "engines": { "vscode": "^1.151.0" },
- "categories": ["Themes"],
- "contributes": {
-  "themes": [{"label":"vision.dev Midnight","uiTheme":"vs-dark","path":"./midnight.json"}],
-  "configurationDefaults": {
-   "workbench.colorTheme":"vision.dev Midnight",
-   "workbench.preferredDarkColorTheme":"vision.dev Midnight",
-   "workbench.startupEditor":"welcomePage",
-   "workbench.iconTheme":"vs-seti",
-   "workbench.layoutControl.enabled":false,
-   "workbench.secondarySideBar.defaultVisibility":"visible",
-   "workbench.editor.tabSizing":"shrink",
-   "editor.minimap.enabled":false,
-   "editor.fontSize":14,
-   "editor.lineHeight":23,
-   "editor.padding.top":12,
-   "editor.bracketPairColorization.enabled":true,
-   "chat.disableAIFeatures":true,
-   "extensions.autoCheckUpdates":false,
-   "extensions.autoUpdate":false,
-   "telemetry.telemetryLevel":"off",
-   "update.mode":"none"
+  "name": "vision-theme",
+  "displayName": "vision.dev • Ember & Midnight",
+  "publisher": "visionlab",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.151.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "vision.dev Ember",
+        "uiTheme": "vs-dark",
+        "path": "./ember.json"
+      },
+      {
+        "label": "vision.dev Midnight",
+        "uiTheme": "vs-dark",
+        "path": "./midnight.json"
+      }
+    ],
+    "configurationDefaults": {
+      "workbench.colorTheme": "vision.dev Ember",
+      "workbench.preferredDarkColorTheme": "vision.dev Ember",
+      "workbench.startupEditor": "welcomePage",
+      "workbench.iconTheme": "vs-seti",
+      "workbench.layoutControl.enabled": false,
+      "workbench.secondarySideBar.defaultVisibility": "visible",
+      "workbench.editor.tabSizing": "shrink",
+      "editor.minimap.enabled": false,
+      "editor.fontSize": 14,
+      "editor.lineHeight": 23,
+      "editor.padding.top": 12,
+      "editor.bracketPairColorization.enabled": true,
+      "chat.disableAIFeatures": true,
+      "extensions.autoCheckUpdates": false,
+      "extensions.autoUpdate": false,
+      "telemetry.telemetryLevel": "off",
+      "update.mode": "none",
+      "workbench.editor.enablePreview": false,
+      "workbench.activityBar.location": "default",
+      "terminal.integrated.fontSize": 13,
+      "editor.smoothScrolling": true
+    }
   }
- }
 }

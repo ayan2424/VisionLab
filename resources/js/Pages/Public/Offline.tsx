@@ -19,7 +19,7 @@ export default function Offline() {
                         Campus cluster unreachable
                     </h1>
                     <p className="text-sm leading-relaxed text-vl-ink-secondary">
-                        Your browser appears to be offline. Reconnect to your university network to resume your live VS Code containers.
+                        Your browser appears to be offline. Reconnect to your university network to resume your vision.dev workspaces.
                     </p>
                 </div>
                 <div className="flex flex-wrap justify-center gap-3 pt-2">

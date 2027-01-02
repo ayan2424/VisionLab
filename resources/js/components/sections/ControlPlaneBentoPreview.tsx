@@ -227,7 +227,7 @@ const PREVIEW_PROFILES: Record<PreviewRole, RolePreviewData> = {
             {
                 label: 'Active Containers',
                 value: '2',
-                chip: 'Nix VS Code',
+                chip: 'vision.dev + Nix',
                 stroke: '#38BDF8',
                 series: [{ i: 0, v: 1 }, { i: 1, v: 1 }, { i: 2, v: 2 }, { i: 3, v: 2 }, { i: 4, v: 2 }],
             },

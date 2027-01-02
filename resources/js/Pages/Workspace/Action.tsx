@@ -20,8 +20,8 @@ export default function WorkspaceAction({ workspace, mode }: WorkspaceActionProp
     const [phase, setPhase] = useState<'working' | 'ready' | 'error'>('working');
     const [message, setMessage] = useState(
         mode === 'rebuild'
-            ? 'Stopping container safely (preserving persistent volume) and re-evaluating .vision/dev.nix...'
-            : 'Gracefully restarting your isolated code-server container...'
+            ? 'Recreating your workspace with the current tools and saved files…'
+            : 'Restarting your vision.dev workspace…'
     );
 
     useEffect(() => {

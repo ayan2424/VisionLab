@@ -82,7 +82,7 @@ function playSubtleChime(): void {
 
 export function buildWelcomeMessage(user: AuthUser): AiChatMessage {
     const firstName = user.name.split(' ')[0] || 'there';
-    const roleLabel = `${user.role.charAt(0).toUpperCase() + user.role.slice(1)} Copilot`;
+    const roleLabel = `${user.role.charAt(0).toUpperCase() + user.role.slice(1)} · Vision AI`;
 
     const content =
         user.role === 'admin'

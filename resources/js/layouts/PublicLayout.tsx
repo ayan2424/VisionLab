@@ -202,7 +202,7 @@ export function PublicLayout({
                                 <div className="space-y-3">
                                     <p className="text-xs font-semibold text-vl-ink">Runtime Guarantees</p>
                                     <ul className="space-y-2 text-xs font-mono text-vl-ink-muted">
-                                        <li>Nix Flake / dev.nix</li>
+                                        <li>Nix environments</li>
                                         <li>SHA-256 VSIX Supply Chain</li>
                                         <li>crun Isolated Containers</li>
                                     </ul>

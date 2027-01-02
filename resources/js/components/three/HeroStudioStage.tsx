@@ -19,12 +19,12 @@ const MODE_META: Record<
 > = {
     nix: {
         accent: '#38BDF8',
-        badge: 'NIX ISOLATION · CRUN',
-        cardTitle: 'CONTAINER ISOLATED',
-        cardLine1: 'dev.nix · gcc13 + python312',
-        cardLine2: 'CPU 1.4% · RAM 312 MB · 0 Drift',
-        activeFile: '.vision/dev.nix',
-        terminal: 'nix-shell .vision/dev.nix -> Toolchain locked (142ms) · 18/18 tests passed',
+        badge: 'NIX · EXAMPLE',
+        cardTitle: 'PYTHON STARTER',
+        cardLine1: 'Python 3.13 · SQLite',
+        cardLine2: 'Read-only Nix profile',
+        activeFile: 'main.py',
+        terminal: 'python3 main.py    →    Hello, vision.dev!',
     },
     ai: {
         accent: '#FBBF24',
@@ -91,7 +91,7 @@ function createIdeScreenTexture(mode: HeroCoreMode): THREE.CanvasTexture {
     ctx.fill();
     ctx.fillStyle = '#E2E8F0';
     ctx.font = '600 17px "JetBrains Mono", monospace';
-    ctx.fillText('cs301-systems-lab  ·  VS Code', 148, 34);
+    ctx.fillText('cs301-systems-lab  ·  vision.dev', 148, 34);
 
     // Top right live mode pill
     roundRect(1140, 11, 368, 34, 17);
@@ -118,7 +118,7 @@ function createIdeScreenTexture(mode: HeroCoreMode): THREE.CanvasTexture {
     ctx.fillText('WORKSPACE EXPLORER', 28, 98);
 
     const files = [
-        { name: '.vision/dev.nix', active: mode === 'nix' },
+        { name: 'main.py', active: mode === 'nix' },
         { name: 'src/allocator.c', active: mode === 'ai' },
         { name: 'lab/scheduler.py', active: false },
         { name: 'extensions/policy.json', active: mode === 'sha' },
@@ -195,18 +195,14 @@ function createIdeScreenTexture(mode: HeroCoreMode): THREE.CanvasTexture {
 
     if (mode === 'nix') {
         const lines: Array<[string, string, string?]> = [
-            ['# VisionLab Deterministic Course Profile · CS-301', '#64748B'],
-            ['{ pkgs ? import <nixpkgs> {} }:', '#38BDF8'],
+            ['# vision.dev · Python starter', '#FB923C'],
             ['', '#E2E8F0'],
-            ['pkgs.mkShell {', '#E2E8F0'],
-            ['  name = "visionlab-cs301-systems";', '#2DD4BF'],
-            ['  packages = with pkgs; [', '#E2E8F0'],
-            ['    gcc13            # Deterministic C/C++ compiler', '#93C5FD', 'rgba(56,189,248,0.10)'],
-            ['    python312        # Grading harness runtime', '#93C5FD', 'rgba(56,189,248,0.10)'],
-            ['    valgrind gdb     # Memory-safety & debuggers', '#93C5FD'],
-            ['  ];', '#E2E8F0'],
-            ['  shellHook = "echo VisionLab Nix Shell Locked";', '#FBBF24'],
-            ['}', '#E2E8F0'],
+            ['def greet(name: str) -> str:', '#93C5FD'],
+            ['    return f"Hello, {name}!"', '#2DD4BF'],
+            ['', '#E2E8F0'],
+            ['', '#E2E8F0'],
+            ['if __name__ == "__main__":', '#93C5FD'],
+            ['    print(greet("vision.dev"))', '#FBBF24'],
         ];
         lines.forEach(([txt, col, bg], i) => drawCodeLine(i + 1, 158 + i * 42, txt, col, bg));
     } else if (mode === 'ai') {
@@ -254,7 +250,7 @@ function createIdeScreenTexture(mode: HeroCoreMode): THREE.CanvasTexture {
             ['  "sha256": "e3b0c44298fc1c149afbf4c8996fb924",', '#5EEAD4', 'rgba(45,212,191,0.14)'],
             ['  "verification": "MATCH_CONFIRMED",', '#2DD4BF', 'rgba(45,212,191,0.14)'],
             ['  "policy_scope": "course:CS-301",', '#93C5FD'],
-            ['  "copilot_blocked": true,', '#FBBF24'],
+            ['  "review_required": true,', '#FBBF24'],
             ['  "synced_containers": 42', '#E2E8F0'],
             ['}', '#94A3B8'],
         ];
@@ -552,7 +548,7 @@ function VisionBookWorkstation({ mode, isDark }: { mode: HeroCoreMode; isDark: b
                         />
                     </RoundedBox>
 
-                    {/* Live 2K VisionLab VS Code Display Plane */}
+                    {/* Live 2K VisionLab vision.dev Display Plane */}
                     <mesh position={[0, 1.08, 0.038]}>
                         <planeGeometry args={[3.14, 1.96]} />
                         <meshBasicMaterial map={screenTexture} toneMapped={false} />

@@ -21,7 +21,7 @@ export default function AdminTemplatesIndex({ templates }: { templates: Template
                     <div>
                         <h2 className="font-display text-2xl font-semibold text-vl-ink">Declarative Runtime Templates</h2>
                         <p className="text-sm text-vl-ink-secondary">
-                            Pre-configured .vision/dev.nix environments available when students create workspaces.
+                            Manage project templates. Custom packages and setup scripts require a separate environment build.
                         </p>
                     </div>
                     <MagneticButton href="/admin/templates/create" size="sm" variant="primary">

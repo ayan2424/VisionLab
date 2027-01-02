@@ -20,7 +20,7 @@ export default function About() {
                                 Built to return engineering sovereignty to academic labs.
                             </h1>
                             <p className="max-w-[58ch] text-base leading-relaxed text-vl-ink-secondary sm:text-lg">
-                                Computer science departments shouldn't have to choose between unmanaged local laptops and opaque third-party SaaS sandboxes. VisionLab runs under institutional governance — unifying isolated VS Code containers, Nix reproducibility, auditable AI assistance, and campus ERP operations.
+                                Computer science departments shouldn't have to choose between unmanaged local laptops and opaque third-party SaaS sandboxes. VisionLab runs under institutional governance — unifying isolated vision.dev workspaces, Nix reproducibility, auditable AI assistance, and campus ERP operations.
                             </p>
                             <div className="flex flex-wrap gap-3 pt-2">
                                 <MagneticButton href="/contact" variant="primary" size="lg">

@@ -6,18 +6,24 @@ import {
     ArrowLeft,
     CheckCircle2,
     Cpu,
+    Boxes,
+    Cloud,
+    MessageCircle,
+    Sparkles,
+    Video,
     GitPullRequestDraft,
     Loader2,
     Lock,
     RefreshCw,
 } from 'lucide-react';
-import { BrandLogo, StatusPill, ThemeToggle } from '@/components/ui/Primitives';
+import { StatusPill, ThemeToggle } from '@/components/ui/Primitives';
 
 import { WorkspaceChat } from '@/components/WorkspaceChat';
 import { WorkspaceCall } from '@/components/WorkspaceCall';
 
 interface IdeProps {
     videoEnabled?: boolean;
+    nativeStudio?: boolean;
     workspace: {
         id: number;
         name: string;
@@ -37,6 +43,7 @@ export default function WorkspaceIde({
     vscodeUrl: initialUrl,
     needsBoot,
     videoEnabled = false,
+    nativeStudio = false,
     isAssignmentLocked = false,
 }: IdeProps) {
     const [ideUrl, setIdeUrl] = useState<string | null>(initialUrl);
@@ -66,7 +73,7 @@ export default function WorkspaceIde({
                 setBootStep(2);
                 const startedUrl = data.url || null;
 
-                // Poll ping until code-server responds
+                // Poll until the editor responds
                 for (let attempt = 0; attempt < 25; attempt++) {
                     if (cancelled) return;
                     const pingRes = await fetch(`/workspace/${workspace.slug}/ping`, {
@@ -126,7 +133,7 @@ export default function WorkspaceIde({
                     return;
                 }
                 if (data.stats) {
-                    setCpu(data.stats.CPUPerc || data.stats.cpu || '0%');
+                    setCpu(data.stats.CPUPerc || data.stats.cpu || '—');
                     setMemory(data.stats.MemUsage || data.stats.memory || '—');
                 }
                 if (typeof data.pending_patches_count === 'number') {
@@ -144,6 +151,18 @@ export default function WorkspaceIde({
             window.clearInterval(id);
         };
     }, [workspace.slug]);
+
+    const studioViews = [
+        { key: 'environment', label: 'Nix', icon: Boxes },
+        { key: 'cloud', label: 'Cloud', icon: Cloud },
+        { key: 'agent', label: 'Vision AI', icon: Sparkles, hidden: isAssignmentLocked },
+        { key: 'chat', label: 'Chat', icon: MessageCircle, hidden: isAssignmentLocked },
+        { key: 'video', label: 'Video', icon: Video, hidden: isAssignmentLocked || !videoEnabled },
+    ];
+    const openStudio = (visionView: string) => {
+        const editor = document.getElementById('vscode-frame') as HTMLIFrameElement | null;
+        editor?.contentWindow?.postMessage({ visionView }, window.location.origin);
+    };
 
     const steps = [
         'Preparing your workspace and saved files',
@@ -163,17 +182,15 @@ export default function WorkspaceIde({
                         prefetch="hover"
                         className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-vl-ink-secondary hover:bg-vl-surface-raised hover:text-vl-ink transition-colors"
                     >
-                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <ArrowLeft aria-label="Workspaces" className="h-3.5 w-3.5" />
                         <span className="hidden sm:inline">Workspaces</span>
                     </Link>
 
                     <span className="h-4 w-px bg-vl-border/20" />
-                    <BrandLogo compact />
+                    <img className="h-5 w-5 shrink-0" src="/icons/logo-orange.svg" alt="vision.dev" />
+                    <span className="hidden font-semibold tracking-tight text-orange-500 lg:inline">vision.dev</span>
                     <span className="truncate font-display text-xs font-semibold text-vl-ink">
                         {workspaceName}
-                    </span>
-                    <span className="hidden md:inline font-mono text-[11px] text-vl-ink-muted">
-                        {workspace.slug}
                     </span>
                     {isAssignmentLocked && (
                         <StatusPill tone="amber" pulse>
@@ -184,30 +201,48 @@ export default function WorkspaceIde({
                 </div>
 
                 <div className="flex items-center gap-2.5">
-                    <div className="hidden lg:flex items-center gap-3 rounded-full bg-vl-surface/70 px-2.5 py-1 font-mono text-[11px] text-vl-ink-secondary tabular-nums">
-                        <span className="inline-flex items-center gap-1">
-                            <Cpu className="h-3 w-3 text-sky-400" />
-                            {cpu}
-                        </span>
-                        <span className="text-vl-ink-muted">·</span>
-                        <span>{memory}</span>
-                    </div>
+                    {nativeStudio ? (
+                        <nav aria-label="Studio tools" className="flex items-center gap-0.5">
+                            {studioViews.filter(view => !view.hidden).map(({ key, label, icon: Icon }) => (
+                                <button key={key} type="button" title={label} aria-label={label}
+                                    disabled={!ideUrl} onClick={() => openStudio(key)}
+                                    className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-vl-ink-secondary transition-colors hover:bg-orange-500/10 hover:text-orange-500 disabled:opacity-40">
+                                    <Icon className="h-3.5 w-3.5" />
+                                    <span className="hidden md:inline">{label}</span>
+                                    {key === 'agent' && pendingPatches > 0 && (
+                                        <span className="rounded-full bg-orange-500 px-1 text-black">{pendingPatches}</span>
+                                    )}
+                                </button>
+                            ))}
+                        </nav>
+                    ) : (
+                        <>
+                            <div className="hidden lg:flex items-center gap-3 rounded-full bg-vl-surface/70 px-2.5 py-1 font-mono text-[11px] text-vl-ink-secondary tabular-nums">
+                                <span className="inline-flex items-center gap-1">
+                                    <Cpu className="h-3 w-3 text-sky-400" />
+                                    {cpu}
+                                </span>
+                                <span className="text-vl-ink-muted">·</span>
+                                <span>{memory}</span>
+                            </div>
 
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] text-amber-400 tabular-nums">
-                        <GitPullRequestDraft className="h-3.5 w-3.5" />
-                        <span>{pendingPatches} patches</span>
-                    </div>
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] text-amber-400 tabular-nums">
+                                <GitPullRequestDraft className="h-3.5 w-3.5" />
+                                <span>{pendingPatches} patches</span>
+                            </div>
 
+                        </>
+                    )}
                     <Link
                         href={`/workspace/${workspace.slug}/rebuild`}
-                        title="Rebuild Nix environment"
+                        title="Recreate workspace environment"
                         className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-vl-surface text-vl-ink-secondary hover:text-sky-400 transition-colors"
                     >
                         <RefreshCw className="h-3.5 w-3.5" />
                     </Link>
 
-                    {!isAssignmentLocked && <WorkspaceChat key={workspace.slug} slug={workspace.slug} />}
-                    {videoEnabled && !isAssignmentLocked && <WorkspaceCall slug={workspace.slug} />}
+                    {!nativeStudio && !isAssignmentLocked && <WorkspaceChat key={workspace.slug} slug={workspace.slug} />}
+                    {!nativeStudio && videoEnabled && !isAssignmentLocked && <WorkspaceCall slug={workspace.slug} />}
                     <ThemeToggle className="!h-7 !w-7 !rounded-full" />
                 </div>
             </header>

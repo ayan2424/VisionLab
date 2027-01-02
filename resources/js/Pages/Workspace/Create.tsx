@@ -12,13 +12,16 @@ interface TemplateItem {
     language: string;
     appearance: { icon: string; theme: 'light' | 'dark' };
     hasTask: boolean;
+    environment?: { name: string; file: string; command: string } | null;
 }
 
-export default function WorkspaceCreate({ templates }: { templates: TemplateItem[] }) {
+export default function WorkspaceCreate({ templates, managed = false }: { templates: TemplateItem[]; managed?: boolean }) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
-        template_id: templates[0]?.id ? String(templates[0].id) : '',
+        template_id: String(templates.find(t => !managed || t.environment)?.id ?? ''),
     });
+
+    const chosen = templates.find(t => String(t.id) === data.template_id);
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -26,7 +29,7 @@ export default function WorkspaceCreate({ templates }: { templates: TemplateItem
     };
 
     return (
-        <PortalLayout title="Provision Workspace" pageTitle="Provision Workspace">
+        <PortalLayout title="New workspace" pageTitle="New workspace">
             <div className="mx-auto max-w-3xl space-y-6">
                 <Link
                     href="/workspace"
@@ -37,13 +40,13 @@ export default function WorkspaceCreate({ templates }: { templates: TemplateItem
                     Back to Workspaces
                 </Link>
 
-                <SpotlightSurface accent="sky" className="p-7 sm:p-9">
+                <SpotlightSurface accent="amber" className="p-7 sm:p-9">
                     <div className="mb-7 space-y-1.5">
                         <h2 className="font-display text-2xl font-semibold tracking-tight text-vl-ink">
-                            Create a Sovereign Container Workspace
+                            Start a workspace
                         </h2>
                         <p className="text-sm text-vl-ink-secondary">
-                            Choose an approved department toolchain template. Your persistent Docker volume initializes automatically.
+                            Named workspaces keep your files between sessions. {managed && 'Choose a Nix environment to get started.'}
                         </p>
                     </div>
 
@@ -65,35 +68,40 @@ export default function WorkspaceCreate({ templates }: { templates: TemplateItem
                         </div>
 
                         <div>
-                            <p className="mb-3 text-xs font-medium text-vl-ink-secondary">Select Environment Template</p>
+                            <p className="mb-3 text-xs font-medium text-vl-ink-secondary">Choose a template</p>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 {templates.map((tpl) => {
                                     const icons: Record<string, typeof Cpu> = { react: Atom, html: Code, javascript: FileCode, php: Terminal, globe: Globe, python: Terminal, java: Code, go: Terminal, cpp: Code, csharp: Code, flutter: FileCode };
                                     const Icon = Object.hasOwn(icons, tpl.appearance.icon) ? icons[tpl.appearance.icon] : Cpu;
                                     const selected = String(tpl.id) === data.template_id;
+                                    const unavailable = managed && !tpl.environment;
                                     return (
                                         <button
                                             key={tpl.id}
+                                            aria-pressed={selected}
+                                            disabled={unavailable}
                                             type="button"
                                             onClick={() => setData('template_id', String(tpl.id))}
                                             className={cn(
-                                                'flex flex-col items-start gap-2 rounded-2xl p-4 text-left transition-all',
+                                                'flex flex-col items-start gap-2 rounded-2xl p-4 text-left transition-all disabled:cursor-not-allowed disabled:opacity-60',
                                                 selected
-                                                    ? 'bg-sky-500/15 ring-1 ring-sky-400/60'
+                                                    ? 'bg-orange-500/10 ring-2 ring-orange-500/80'
                                                     : 'bg-vl-bg/75 ring-1 ring-vl-border/15 hover:bg-vl-surface-raised/80'
                                             )}
                                         >
                                             <div className="flex w-full items-center justify-between">
-                                                <Icon className={cn('h-8 w-8 rounded-lg p-1.5', tpl.appearance.theme === 'light' ? 'bg-sky-100 text-sky-800' : 'bg-slate-900 text-sky-300')} />
+                                                <Icon className={cn('h-8 w-8 rounded-lg p-1.5', tpl.appearance.theme === 'light' ? 'bg-orange-100 text-orange-800' : 'bg-zinc-900 text-orange-300')} />
                                                 <span className="font-mono text-[11px] uppercase text-vl-ink-muted">
                                                     {tpl.language}
                                                 </span>
                                             </div>
                                             <p className="font-display text-sm font-semibold text-vl-ink">{tpl.name}</p>
                                             <p className="text-xs leading-relaxed text-vl-ink-secondary">
-                                                {tpl.description || 'Deterministic Nix-backed container image.'}
+                                                {tpl.description || 'Open a workspace for this language.'}
                                             </p>
-                                            {tpl.hasTask && <span className="text-xs text-sky-500">Run Task → VisionLab: Start project</span>}
+                                            {tpl.environment && <span className="font-mono text-xs text-vl-ink-secondary">Nix · {tpl.environment.file}</span>}
+                                            {unavailable && <span className="text-xs text-vl-ink">Requires a separate build</span>}
+                                            {!managed && tpl.hasTask && <span className="text-xs text-sky-500">Run Task → VisionLab: Start project</span>}
                                         </button>
                                     );
                                 })}
@@ -101,6 +109,13 @@ export default function WorkspaceCreate({ templates }: { templates: TemplateItem
                             {errors.template_id && <p className="mt-1.5 text-xs text-rose-400">{errors.template_id}</p>}
                         </div>
 
+                        {chosen?.environment && (
+                            <div aria-live="polite" className="rounded-xl bg-zinc-950 p-4 text-xs text-zinc-300">
+                                <span>Run manually in vision.dev · {chosen.environment.name}</span>
+                                <pre className="mt-2 whitespace-pre-wrap break-all text-orange-300">{chosen.environment.command}</pre>
+                            </div>
+                        )}
+                        {!chosen && <p role="status">No templates are ready. Contact your instructor or administrator.</p>}
                         <div className="flex items-center justify-end gap-3 pt-2">
                             <Link
                                 href="/workspace"
@@ -109,9 +124,9 @@ export default function WorkspaceCreate({ templates }: { templates: TemplateItem
                             >
                                 Cancel
                             </Link>
-                            <MagneticButton type="submit" size="md" variant="primary" disabled={processing}>
+                            <MagneticButton type="submit" size="md" variant="primary" disabled={processing || !chosen}>
                                 <Terminal className="h-4 w-4" />
-                                {processing ? 'Provisioning...' : 'Launch Container'}
+                                {processing ? 'Creating…' : 'Create workspace'}
                             </MagneticButton>
                         </div>
                     </form>

@@ -83,12 +83,12 @@ export default function AdminTemplateForm({ template }: { template?: TemplateRec
                         </div>
 
                         <div className="space-y-1.5">
-                            <label htmlFor="nix_config" className="block text-xs font-medium text-vl-ink-secondary">.vision/dev.nix Expression</label>
+                            <label htmlFor="nix_config" className="block text-xs font-medium text-vl-ink-secondary">Custom Nix expression (requires a separate build)</label>
                             <textarea id="nix_config" rows={5} value={form.data.nix_config} onChange={(e) => form.setData('nix_config', e.target.value)} className="w-full rounded-xl bg-[#05080F] p-4 font-mono text-xs text-sky-200 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-sky-500" />
                         </div>
 
                         <div className="space-y-1.5">
-                            <label htmlFor="bootstrap_script" className="block text-xs font-medium text-vl-ink-secondary">Bootstrap Script</label>
+                            <label htmlFor="bootstrap_script" className="block text-xs font-medium text-vl-ink-secondary">Bootstrap script (requires a separate build)</label>
                             <textarea id="bootstrap_script" rows={3} value={form.data.bootstrap_script} onChange={(e) => form.setData('bootstrap_script', e.target.value)} className="w-full rounded-xl bg-[#05080F] p-4 font-mono text-xs text-teal-200 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-sky-500" />
                         </div>
 

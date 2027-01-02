@@ -7,26 +7,15 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 const DOC_SECTIONS = [
     {
         id: 'quickstart',
-        title: 'Container Provisioning & Nix',
+        title: 'Starting a vision.dev project',
         icon: Terminal,
-        summary: 'Define deterministic per-course packages inside .vision/dev.nix so every student seat boots identically.',
-        codeTitle: '.vision/dev.nix',
-        code: `{ pkgs ? import <nixpkgs> {} }:
-pkgs.mkShell {
-  packages = with pkgs; [
-    python312
-    gcc13
-    gdb
-    nodejs_22
-  ];
-  shellHook = ''
-    echo "VisionLab CS-301 Environment Ready"
-  '';
-}`,
+        summary: 'Go to Workspaces, select New Workspace, name your project and choose a template. Open the Nix panel to check the installed tool versions.',
+        codeTitle: 'Python starter',
+        code: `python3 main.py`,
         notes: [
-            'Container volumes mount persistently at /home/coder/{workspace-slug}.',
-            'Editing and saving .vision/dev.nix prompts the built-in VisionLab Nix Watcher extension to trigger a clean environment rebuild without losing student source files.',
-            'CPU shares, memory caps, and idle timeouts resolve hierarchically via WorkspaceQuota (User -> Course -> Global).',
+            'Review the command and project files before choosing Run starter. Only trust projects you know.',
+            'Your project files stay on a persistent volume between restarts. Save changes before rebuilding.',
+            'Administrators build the managed Nix profiles. Custom packages and setup scripts need a separate build.',
         ],
     },
     {

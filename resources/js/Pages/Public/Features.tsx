@@ -9,8 +9,8 @@ const CAPABILITIES = [
         icon: Terminal,
         accent: 'sky' as const,
         title: 'Deterministic Nix-Backed Workspaces',
-        body: 'Define exact packages, language toolchains, linters, and test runners inside .vision/dev.nix. Every student workspace boots identically on isolated crun containers with persistent storage volumes.',
-        specs: ['Zero host dependency drift', 'Per-course CPU, RAM & disk quotas', 'Hot rebuild watcher on .vision/dev.nix save'],
+        body: 'Choose a prebuilt environment for your project. Students and staff can run a starter in the editor and keep their work between sessions.',
+        specs: ['Six starter templates', 'Read-only Nix tools', 'Persistent project files'],
     },
     {
         icon: ShieldCheck,
@@ -30,7 +30,7 @@ const CAPABILITIES = [
         icon: Cpu,
         accent: 'sky' as const,
         title: 'SHA-256 Verified VSIX Extension Supply Chain',
-        body: 'Admins curate an institutional VS Code extension catalog. Every uploaded .vsix artifact is SHA-256 hashed and verified before syncing across global, course-level, or per-workspace containers.',
+        body: 'Admins curate an institutional extension catalog. Every uploaded .vsix artifact is SHA-256 hashed and verified before syncing across global, course-level, or per-workspace containers.',
         specs: ['Integrity failure event telemetry', 'Automated background sync jobs', 'Zero unmanaged third-party extension installs'],
     },
     {
