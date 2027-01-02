@@ -14,27 +14,21 @@ cd "$work"
 stage() {
     printf '[%s] +%ss  %s\n' "$(date -u +%FT%TZ)" "$((SECONDS - started))" "$1" | tee -a "$work/build.log"
 }
-stage "Fetch and verify upstream sources"
-server=65ea9ef6762a592e3cf1bf0d5ca810d8d86b86f4
-editor=b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97
-git clone --depth 1 --branch v4.151.0 https://github.com/coder/code-server.git upstream
-test "$(git -C upstream rev-parse HEAD)" = "$server"
-test "$(git -C upstream rev-parse HEAD:lib/vscode)" = "$editor"
-git -C upstream/lib/vscode init -q
-git -C upstream/lib/vscode fetch --depth 1 https://github.com/microsoft/vscode.git "$editor"
-git -C upstream/lib/vscode checkout --detach FETCH_HEAD
-test "$(git -C upstream/lib/vscode rev-parse HEAD)" = "$editor"
-
-# Complete maintained source files take precedence over unchanged upstream
-# files. Do not run upstream's postinstall, quilt series or product reset.
+stage "Export the local vision.dev source tree"
+# Compile exactly the tracked fork, including staged work during local validation.
+# Exclude ignored dependency folders, host configuration and untracked files.
+git -C "$root" diff --quiet -- ide/source || { echo "Stage the edited IDE sources before building." >&2; exit 1; }
+export BUILD_SOURCEVERSION SOURCE_DATE_EPOCH
+BUILD_SOURCEVERSION=$(git -C "$root" write-tree --prefix=ide/source/)
+SOURCE_DATE_EPOCH=$(jq -er '.editorTimestamp' "$root/ide/upstream.json")
 mkdir source
-cp -R "$root/ide/source/." source/
-git -C upstream archive HEAD | tar --skip-old-files -xf - -C source
-git -C upstream/lib/vscode archive HEAD | tar --skip-old-files -xf - -C source/lib/vscode
-export BUILD_SOURCEVERSION
-BUILD_SOURCEVERSION=$(cd "$root/ide/source" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha1sum | cut -d' ' -f1)
-export SOURCE_DATE_EPOCH
-SOURCE_DATE_EPOCH=$(git -C upstream/lib/vscode log -1 --format=%ct)
+git -C "$root" archive "$BUILD_SOURCEVERSION" | tar -xf - -C source
+test -f source/src/node/entry.ts
+test -f source/lib/vscode/src/vs/workbench/workbench.web.main.ts
+test -f source/lib/vscode/src/vs/workbench/contrib/vision/browser/vision.contribution.ts
+test ! -e source/patches
+test ! -e source/.gitmodules
+echo "Local source tree $BUILD_SOURCEVERSION"
 stage "Fetch Node.js binary and headers"
 mkdir node-runtime production
 curl -fsSL --retry 3 https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o node.tar.xz

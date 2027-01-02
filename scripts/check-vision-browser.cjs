@@ -95,6 +95,14 @@ async function main() {
         await draft.fill('Unsent workspace question');
         await open('Cloud', '.file');
         assert.ok((await panel.innerText()).includes('main.js'));
+        const search = panel.getByRole('searchbox', {name:'Filter by file or folder'});
+        await search.fill('missing-example-file.not-present');
+        await panel.getByText('No files match this search.').waitFor();
+        assert.equal(await panel.locator('.file').count(), 0);
+        await search.fill('MAIN.JS');
+        await panel.getByRole('button', {name:'main.js', exact:true}).click();
+        await search.fill('');
+        console.log('Passed cloud filter, empty results and file opening.');
         await open('Chat', 'textarea');
         assert.equal(await draft.inputValue(), 'Unsent workspace question');
 

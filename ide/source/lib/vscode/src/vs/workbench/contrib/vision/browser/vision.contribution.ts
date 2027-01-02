@@ -4,11 +4,10 @@ import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { IStatusbarService, StatusbarAlignment } from '../../../services/statusbar/browser/statusbar.js';
 import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { Disposable } from '../../../../base/common/lifecycle.js';
+import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { Codicon } from '../../../../base/common/codicons.js';
-import { toDisposable } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
-import { localize2 } from '../../../../nls.js';
+import { localize, localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
@@ -69,6 +68,7 @@ class VisionPane extends ViewPane {
 	private readonly history: Message[] = [];
 	// Drafts live only in this workspace pane, never in browser storage.
 	private chatDraft = '';
+	private fileFilter = '';
 	private aiDraft = '';
 	private aiMode = 0;
 	private sendingChat = false;
@@ -85,6 +85,7 @@ class VisionPane extends ViewPane {
 		super.renderBody(container);
 		const root = element(container, 'section', '', 'vision-studio');
 		this.nav = element(root, 'nav');
+		this.nav.setAttribute('aria-label', localize('vision.tools', 'Workspace tools'));
 		this.content = element(root, 'section', '', 'surface');
 		this._register(toDisposable(() => clearInterval(this.interval)));
 		void this.showTab(this.tab);
@@ -101,11 +102,14 @@ class VisionPane extends ViewPane {
 		}
 		this.content.replaceChildren();
 		const page = element(this.content, 'div', '', 'page');
+		const loading = element(page, 'p', localize('vision.loading', 'Loading workspace…'), 'loading');
+		loading.setAttribute('role', 'status');
 		try {
 			const port = /^\/ide\/(9\d{3})\//.exec(location.pathname)?.[1];
 			if (!port) { throw new Error('Open this workspace from VisionLab.'); }
 			const lab = await request<Lab>('/editor-access/' + port);
 			if (page.parentElement !== this.content) { return; }
+			loading.remove();
 			element(page, 'div', lab.slug, 'label');
 			const base = '/workspace/' + encodeURIComponent(lab.slug);
 			switch (tab) {
@@ -118,6 +122,8 @@ class VisionPane extends ViewPane {
 		} catch (error) {
 			element(page, 'p', String(error), 'failure');
 			button(page, 'Retry', () => this.showTab(tab));
+		} finally {
+			loading.remove();
 		}
 	}
 
@@ -148,18 +154,38 @@ class VisionPane extends ViewPane {
 
 	private async cloud(page: HTMLElement, base: string) {
 		element(page, 'h3', 'Cloud files');
-		element(page, 'p', 'Saved files on this workspace’s persistent volume.');
-		button(page, 'Refresh files', () => this.showTab('cloud'));
+		const search = element(page, 'input');
+		search.type = 'search';
+		search.placeholder = localize('vision.filter', 'Filter by file or folder');
+		search.setAttribute('aria-label', search.placeholder);
+		search.value = this.fileFilter;
+		const bar = element(page, 'div', '', 'actions');
+		const status = element(bar, 'span', localize('vision.reading', 'Reading files…'));
+		status.setAttribute('role', 'status');
+		button(bar, 'Refresh files', () => this.showTab('cloud'));
 		const items = await request<{ path: string; type: string }[]>(base + '/files');
-		const files = items.filter(item => item.type === 'file');
-		if (!files.length) { element(page, 'p', 'No saved files yet.'); }
-		for (const item of files) {
-			button(page, item.path, async () => {
-				const root = this.instantiationService.invokeFunction(a => a.get(IWorkspaceContextService).getWorkspace().folders[0]?.uri);
-				if (!root || item.path.startsWith('/') || item.path.split('/').includes('..')) { throw new Error('Invalid file path.'); }
-				await this.instantiationService.invokeFunction(a => a.get(IEditorService).openEditor({ resource: URI.joinPath(root, item.path) }));
-			}, 'file');
-		}
+		if (page.parentElement !== this.content) { return; }
+		const files = items.filter(item => item.type === 'file').sort((a, b) => a.path.localeCompare(b.path));
+		const list = element(page, 'div', '', 'files');
+		const render = () => {
+			this.fileFilter = search.value;
+			const query = search.value.trim().toLowerCase();
+			const matches = files.filter(file => file.path.toLowerCase().includes(query));
+			status.textContent = localize('vision.count', '{0} of {1} files', matches.length, files.length);
+			list.replaceChildren();
+			if (!matches.length) {
+				element(list, 'p', files.length ? localize('vision.none', 'No files match this search.') : localize('vision.empty', 'No saved files yet.'));
+			}
+			for (const item of matches) {
+				button(list, item.path, async () => {
+					const root = this.instantiationService.invokeFunction(a => a.get(IWorkspaceContextService).getWorkspace().folders[0]?.uri);
+					if (!root || item.path.startsWith('/') || item.path.split('/').includes('..')) { throw new Error('Invalid file path.'); }
+					await this.instantiationService.invokeFunction(a => a.get(IEditorService).openEditor({ resource: URI.joinPath(root, item.path) }));
+				}, 'file');
+			}
+		};
+		search.oninput = render;
+		render();
 	}
 
 	private video(page: HTMLElement, base: string, lab: Lab) {
@@ -194,6 +220,7 @@ class VisionPane extends ViewPane {
 	private async chat(page: HTMLElement, base: string) {
 		element(page, 'h3', 'Workspace chat');
 		const log = element(page, 'div', '', 'conversation');
+		const empty = element(log, 'p', localize('vision.noMessages', 'Start the conversation with your workspace members.'));
 		log.setAttribute('role', 'log');
 		let last = 0;
 		let loading = false;
@@ -202,13 +229,18 @@ class VisionPane extends ViewPane {
 			loading = true;
 			try {
 				const rows = await request<{ id: number; user_name: string; message: string }[]>(base + '/chat' + (last ? '?after=' + last : ''));
+				if (page.parentElement !== this.content) { return; }
+				const atEnd = last === 0 || log.scrollHeight - log.scrollTop - log.clientHeight < 36;
 				for (const row of rows) {
 					if (row.id <= last) { continue; }
 					element(log, 'strong', row.user_name);
 					element(log, 'p', row.message);
 					last = row.id;
 				}
-				if (rows.length) { log.scrollTop = log.scrollHeight; }
+				if (rows.length) {
+					empty.remove();
+					if (atEnd) { log.scrollTop = log.scrollHeight; }
+				}
 			} finally { loading = false; }
 		};
 		await refresh();
@@ -218,7 +250,6 @@ class VisionPane extends ViewPane {
 		input.maxLength = 1500;
 		input.value = this.chatDraft;
 		input.setAttribute('aria-label', input.placeholder);
-		input.oninput = () => { this.chatDraft = input.value; };
 		if (this.chatFailure) { element(page, 'p', this.chatFailure, 'failure'); }
 		const send = button(page, this.sendingChat ? 'Sending…' : 'Send message', async () => {
 			const message = this.chatDraft;
@@ -235,18 +266,30 @@ class VisionPane extends ViewPane {
 				if (this.tab === 'chat') { await this.showTab('chat'); }
 			}
 		}, 'primary');
-		send.disabled = this.sendingChat;
+		send.disabled = this.sendingChat || !input.value.trim();
+		input.oninput = () => { this.chatDraft = input.value; send.disabled = this.sendingChat || !input.value.trim(); };
+		input.onkeydown = event => {
+			if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+				event.preventDefault();
+				send.click();
+			}
+		};
 		this.interval = setInterval(() => {
 			if (this.isBodyVisible() && !document.hidden) {
-				void refresh().catch(error => { clearInterval(this.interval); element(page, 'p', String(error), 'failure'); });
+				void refresh().catch(error => {
+					if (page.parentElement !== this.content) { return; }
+					clearInterval(this.interval);
+					element(page, 'p', String(error), 'failure');
+					button(page, 'Retry', () => this.showTab('chat'));
+				});
 			}
 		}, 5000);
 	}
 
 	private async agent(page: HTMLElement, lab: Lab) {
 		element(page, 'h3', 'Vision AI');
-		element(page, 'p', 'Ask about your code or request a change. Review proposals before any file is written.');
-		if (!lab.ai) { element(page, 'p', 'AI is unavailable. Check the provider configuration and workspace permissions.', 'notice'); }
+		element(page, 'p', 'Review proposed edits before applying them.');
+		if (!lab.ai) { element(page, 'p', 'AI is unavailable. You can still prepare a draft.', 'notice'); }
 		const log = element(page, 'div', '', 'conversation');
 		for (const line of this.history) {
 			element(log, 'strong', line.role === 'user' ? 'You' : 'Vision AI');
@@ -280,9 +323,10 @@ class VisionPane extends ViewPane {
 			this.aiDraft = input.value += prefix + model.getValueInRange(range);
 			input.focus();
 		};
-		button(page, 'Attach selection', () => attach(false));
-		button(page, 'Attach file', () => attach(true));
-		button(page, 'Clear draft', () => { this.aiDraft = input.value = ''; input.focus(); });
+		const actions = element(page, 'div', '', 'actions');
+		button(actions, 'Attach selection', () => attach(false));
+		button(actions, 'Attach file', () => attach(true));
+		button(actions, 'Clear draft', () => { this.aiDraft = input.value = ''; input.focus(); });
 		if (this.aiFailure) { element(page, 'p', this.aiFailure, 'failure'); }
 		const send = button(page, this.sendingAI ? 'Waiting for Vision AI…' : 'Send to Vision AI', async () => {
 			if (!lab.ai || !this.aiDraft.trim() || this.sendingAI) { return; }

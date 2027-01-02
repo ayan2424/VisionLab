@@ -1,6 +1,5 @@
 // Verify both the compiled inputs and the assembled tree before publishing it.
 import { strict as assert } from 'node:assert';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +11,7 @@ const source = join(work, 'source');
 const vscode = join(source, 'lib/vscode');
 const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 const manifest = dir => JSON.parse(readFileSync(join(dir, 'package.json')));
-const revision = repo => execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], {encoding:'utf8'}).trim();
+const upstream = JSON.parse(readFileSync(new URL('./upstream.json', import.meta.url), 'utf8'));
 const files = {};
 function compare(original, shipped) {
     const name = shipped.slice(release.length + 1);
@@ -63,7 +62,7 @@ const sample = 'vision.dev build check';
 assert.ok(await argon.verify(await argon.hash(sample), sample));
 const lockfiles = Object.fromEntries(['', 'lib/vscode/', 'lib/vscode/remote/', 'lib/vscode/build/'].map(dir => [dir + 'pnpm-lock.yaml', digest(join(source, dir, 'pnpm-lock.yaml'))]));
 const report = {
-    source: {server: revision(join(work, 'upstream')), editor: revision(join(work, 'upstream/lib/vscode')), vision: manifest(release).commit},
+    source: {server: upstream.server, editor: upstream.editor, vision: manifest(release).commit},
     node: process.version, distribution: digest(join(work, 'node.tar.xz')), lockfiles,
     localExtensions: Object.keys(local).length, external, testedModules: ['argon2', ...addons],
     checkedFiles: Object.keys(files).length, files,

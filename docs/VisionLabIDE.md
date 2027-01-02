@@ -4,20 +4,24 @@ The portal runs directly on the host. Docker runs the editor and initializes its
 
 ## Source and updates
 
-The Linux x64 build uses the following source revisions.
+The complete editable Linux x64 fork lives under [ide/source](../ide/source). The server and editor started from these official upstream revisions. The identifiers in ide/upstream.json record provenance. They are not download instructions.
 
 | Component | Revision |
 | --- | --- |
 | coder/code-server v4.151.0 | `65ea9ef6762a592e3cf1bf0d5ca810d8d86b86f4` |
 | microsoft/vscode 1.151.0 | `b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97` |
 
-Maintain complete changed files under [ide/source](../ide/source). The builder verifies both source commits and combines the maintained sources with unchanged upstream files in an empty directory. It skips the upstream patch series and postinstall hooks. It does not download a prebuilt code-server distribution.
+The browser server is in `ide/source/src/node`. The editor, built-ins and workbench live directly in `ide/source/lib/vscode`. Neither is a Git submodule. The original private modifications that were lost cannot be recovered from public repositories. These files contain the vision.dev implementation maintained in this repository.
+
+The import excludes the upstream code-server patch series, submodule metadata, two Copilot SQLite test caches and a CSS test fixture under node_modules. The upstream Foundry pnpm modification is removed and its dependency lock regenerated. Sample diff files inside the unused Copilot test corpus are inert test data. No source transformations or editor patches are applied at build or launch.
+
+Use a regular Git clone. Edit these files directly and stage changes under ide/source before a local build. The release exports the Git index for that folder, refuses unstaged edits to tracked IDE files, and ignores untracked files. It never fetches either source repository. Use `git rev-parse HEAD:ide/source` after committing to compare the tree with `source.vision` in the runtime ledger. Network access is required for locked build inputs. Use the repository root script below for builds, not the upstream development scripts. Carry upstream fixes forward by reviewing the changes against the pinned revisions and editing the fork explicitly.
 
 ### What the build produces
 
 | Component | Origin |
 | --- | --- |
-| Server CLI, browser workbench, workers and extension hosts | Compiled from the pinned trees with the maintained TypeScript files and product configuration |
+| Server CLI, browser workbench, workers and extension hosts | Compiled from the single local Git tree including product configuration |
 | Built-in tools | Local extension sources and static themes. The build runs each selected extension’s esbuild entries, including the browser and notebook targets, before bundling the workbench |
 | Native dependencies | node-gyp compiles the terminal, watcher, SQLite, logging, watchdog, password hashing and authentication modules against the release Node headers |
 | Node.js | Official Linux x64 distribution verified against the pinned SHA-256 in the script |
@@ -32,7 +36,7 @@ Use a Debian 13 Linux x64 builder with Node 24.22.3, pnpm 12.26.0, Python 3, GNU
 scripts/build-code-server.sh "$HOME/releases/vision-dev-01"
 ```
 
-The first log line identifies the temporary build directory. Its `build.log` records stage times and `native.log` contains compiler output. Native dependencies and the editor compile concurrently. Bundle time alone excludes checkout, dependency installation, type checks, extensions, assembly and verification.
+The first log line identifies the temporary build directory. Its `build.log` records stage times and `native.log` contains compiler output. Native dependencies and the editor compile concurrently. Bundle time alone excludes local source export, dependency installation, type checks, extensions, assembly and verification.
 
 Assembly checks the release in a staging directory before moving it into place. `vision-build.json` records the source IDs, Node archive digest, lockfile hashes and per-file SHA-256 checks for the compiled server, editor output and bundled extensions. This inventory does not cover every dependency. Keep a separate digest of each complete archive. A passing verification does not imply a byte-identical compressed tarball. `vision-extensions.json` lists the locally built extension entries.
 
@@ -79,7 +83,7 @@ The preview runs a separate loopback PHP listener on port 18533 for policy check
 
 ## Native tools
 
-The workbench contribution lives in `lib/vscode/src/vs/workbench/contrib/vision/browser`. Select vision.dev in the status bar or use the command palette. Upgrade the portal and native editor together. The React toolbar waits for a readiness message from its same-origin editor frame. On reload it probes the frame again. A stale release without that protocol leaves the buttons disabled. The right panel offers Nix tools, workspace chat, saved files, video and Vision AI. Chat loads the latest messages, then polls while visible. Cloud opens files in the editor. AI requests use the portal's existing provider and approval pipeline through session-authenticated routes. Chat and AI prompt drafts stay in memory when you switch panels. Attach a selection or the active text file to preview its content in the editable prompt. Review it for secrets before selecting Send. Closing the workbench discards unsent drafts. Reviews require server-side write permission. A configured AI provider and a JWT-enabled meeting host are required to exercise live generation and calls. The browser never receives a provider secret.
+The workbench contribution lives in `lib/vscode/src/vs/workbench/contrib/vision/browser`. Select vision.dev in the status bar or use the command palette. Upgrade the portal and native editor together. The React toolbar waits for a readiness message from its same-origin editor frame. On reload it probes the frame again. A stale release without that protocol leaves the buttons disabled. The right panel offers Nix tools, workspace chat, saved files, video and Vision AI. Chat loads the latest messages, then polls while visible. Cloud filters saved files by path and opens them in the editor. Ctrl+Enter or Cmd+Enter sends a chat message. Enter inserts a new line. AI requests use the portal's existing provider and approval pipeline through session-authenticated routes. Chat and AI prompt drafts stay in memory when you switch panels. Attach a selection or the active text file to preview its content in the editable prompt. Review it for secrets before selecting Send. Closing the workbench discards unsent drafts. Reviews require server-side write permission. A configured AI provider and a JWT-enabled meeting host are required to exercise live generation and calls. The browser never receives a provider secret.
 
 ## Release checks and rollback
 
